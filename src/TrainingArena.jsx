@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Crown, Flag, Pause, Play, RotateCcw, Sparkles, Target, Timer, Zap } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
+import { expandedCanPlay } from './expandedEngine.js';
 import { CardArt } from './art.jsx';
 import { Battlefield, BattlePiles } from './Battlefield.jsx';
 import { setFieldInput, setFieldCommand, validSummon } from './battleField.js';
 import {
   createTraining, beginTraining, playTraining, advanceTraining, chooseTraining,
-  cardCost, exciteOrder, simulateDeath, stopTraining,
+  cardCost, exciteOrder, simulateDeath, stopTraining, simulateEnemyAction, activateCard,
 } from './trainingEngine.js';
 
 function clock(ms) {
@@ -16,7 +17,9 @@ function clock(ms) {
 function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = false }) {
   const def = C[card.id];
   const cost = mulligan ? def.cost : cardCost(game, card);
-  const playable = game.status === 'playing' && cost <= game.mana && (card.id !== 'vault' || game.hand.some(c => C[c.id].type === '随从'));
+  const playable = game.status === 'playing' && cost <= game.mana &&
+    (!(C[card.id].faction || game.ext) || expandedCanPlay(game,card)) &&
+    (card.id !== 'vault' || game.hand.some(c => C[c.id].type === '随从'));
   return <div className={`hand-card ${selected ? 'marked' : ''} ${!mulligan && !playable ? 'unavailable' : ''}`}>
     <button className="hand-main" disabled={!mulligan && !playable} onClick={() => mulligan ? onSelect(card.uid) : onPlay(card.uid)}>
       <div className="hand-image"><CardArt card={def}/><span className="cost">{cost}</span>{def.ace && <span className="ace-tag"><Crown size={11}/>王牌</span>}</div>
@@ -38,7 +41,7 @@ function Choice({ pending, choose }) {
   };
   return <div className="modal-backdrop">
     <div className="modal choice-modal" role="dialog" aria-modal="true" aria-label="效果选择">
-      <div className="panel-body"><div className="eyebrow">EFFECT CHOICE</div><h2>效果选择</h2><p className="muted">{titles[pending.kind]}</p>
+      <div className="panel-body"><div className="eyebrow">EFFECT CHOICE</div><h2>效果选择</h2><p className="muted">{titles[pending.kind] || '请选择效果或目标'}</p>
         <div className="choice-list">{pending.options.map(o => <button className="deck-line" key={o.value} onClick={() => choose(o.value)}>{o.label}<ArrowRight size={15}/></button>)}</div>
         <p className="muted">选择期间训练时钟暂停。</p>
       </div>
@@ -91,7 +94,7 @@ export function TrainingArena({ store, onCard }) {
     return () => { window.removeEventListener('keydown',down); window.removeEventListener('keyup',up); window.removeEventListener('blur',blur); };
   }, [game?.status, !!game?.pending, paused]);
   function start() {
-    setGame(createTraining(store.active.ids)); setSelected([]); setPaused(false); setPlacing(null);
+    setGame(createTraining(store.active.ids,undefined,{sandbox:!!store.active.sandbox})); setSelected([]); setPaused(false); setPlacing(null);
   }
   function select(uid) { setSelected(s => s.includes(uid) ? s.filter(x => x !== uid) : [...s, uid]); }
   if (!game) return <div className="training-layout">
@@ -136,11 +139,19 @@ export function TrainingArena({ store, onCard }) {
             } else setGame(g => setFieldInput(g,0,0,point));
           }}/>
         <BattlePiles game={game} onExcite={() => setGame(exciteOrder)}/>
-        {game.board.length > 0 && <details className="panel battle-tools">
+        {(game.ext || game.board.length > 0) && <details className="panel battle-tools">
           <summary>训练工具 · 场上随从 {game.board.length}</summary>
+          <div className="expanded-tools">
+            {game.ext && <p className="muted">禁忌值 {game.ext.taboo} · 祷告中 {game.ext.delayed.length} 张</p>}
+            {game.ext?.delayed.map(p => <p className="muted" key={p.card.uid}>{C[p.card.id].name} · 祷告 {p.x} · 剩余 {Math.max(0,Math.ceil((p.due-game.time)/1000))} 秒</p>)}
+            {game.ext && <div className="command-buttons">
+              {[['法术',false],['随从',true],['法术',true]].map(([type,witness],i) => <button className="small-button" key={i} onClick={() => setGame(g => simulateEnemyAction(g,{type,witness}))}>模拟敌方{witness?'证影':''}{type}</button>)}
+            </div>}
+          </div>
           <div className="board-list">{game.board.map(u => <div className="board-unit" key={u.uid}>
-            <strong>{C[u.id].name}</strong><span>{C[u.id].atk} 攻 / {C[u.id].hp} 血</span>
+            <strong>{C[u.id].name}</strong><span>{u.atk ?? C[u.id].atk ?? 0} 攻 / {u.hp ?? C[u.id].hp ?? u.durability ?? '—'} {C[u.id].type==='武器'?'耐久':'血'}</span>
             <div><button className="small-button" onClick={() => onCard(C[u.id])}>详情</button>
+              {['taboo0','taboo1','taboo11'].includes(u.id) && <button className="small-button" disabled={ended} onClick={() => setGame(g => activateCard(g,u.uid))}>激发</button>}
               <button className="small-button" disabled={ended} onClick={() => setGame(g => simulateDeath(g,u.uid))}>模拟死亡</button></div>
           </div>)}</div>
         </details>}
@@ -149,7 +160,7 @@ export function TrainingArena({ store, onCard }) {
           <div className="subheading"><h2>手牌 · {game.hand.length}</h2><span className="pill">费用 {game.mana}</span></div>
           <p className="hand-instruction">{placing ? '在战场范围内点击部署' : '点击卡牌使用'}</p>
           <div className="hand-row">{game.hand.map(c => <HandCard key={c.uid} game={game} card={c} onCard={onCard} selected={placing === c.uid} onPlay={uid => {
-            if (C[c.id].type === '随从') setPlacing(p => p === uid ? null : uid);
+            if (['随从','阵地'].includes(C[c.id].type)) setPlacing(p => p === uid ? null : uid);
             else { setPlacing(null); setGame(g => playTraining(g,uid)); }
           }}/>)}</div>
           {!game.hand.length && <p className="muted">手牌为空，等待费用刷新抽牌。</p>}

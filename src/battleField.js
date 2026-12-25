@@ -60,6 +60,8 @@ export function advanceField(g, ms, random = Math.random) {
   f.hero = keepOutside(f.hero,f.opponent,55);
   g.board.forEach((u,i) => {
     if (!u.pos) u.pos = spawnPosition(g);
+    if (C[u.id].type==='武器') {u.pos={x:f.hero.x,y:f.hero.y}; return;}
+    if (C[u.id].type!=='随从') return;
     if (f.command === 'attack') {
       const angle = Math.PI + (i % 8) * Math.PI/4;
       const target = bounded({ x: f.opponent.x + Math.cos(angle)*60, y: f.opponent.y + Math.sin(angle)*60 });
@@ -72,7 +74,9 @@ export function advanceField(g, ms, random = Math.random) {
   });
 }
 export function canStrike(g, unit) {
-  return !!unit.pos && distance(unit.pos,g.field.opponent) <= ATTACK_RANGE && C[unit.id].atk > 0;
+  return !!unit.pos && distance(unit.pos,g.field.opponent) <= ATTACK_RANGE &&
+    ((unit.atk ?? C[unit.id].atk ?? 0) > 0 || unit.id==='taboo2') &&
+    (C[unit.id].type!=='武器' || g.field.command==='attack') && !C[unit.id].tribe?.includes('司辰');
 }
 export function setFieldInput(state, x, y, destination = null) {
   if (!state || state.status !== 'playing' || (state.pending && (x || y || destination))) return state;

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
 import { createBattleField, validSummon, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
-import { artUrl, DragonSprite, DummyArt, HeroSprite } from './art.jsx';
+import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.jsx';
 
 function Court() {
   return <img className="court-art pixel-sprite" src={artUrl('court-stone')} alt="" aria-hidden="true" draggable="false"/>;
@@ -43,7 +43,7 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
       <div className="field-actor hero-actor" style={positionStyle(field.hero)}><span className="actor-label">己方</span><HeroSprite/><i/></div>
       <div className="field-actor dummy-actor" style={positionStyle(field.opponent)}><span className="actor-label">木桩</span><DummyArt/><i/></div>
       {game?.board.map(u => <div className="field-actor dragon-actor" key={u.uid} style={positionStyle(u.pos || field.hero)}>
-        <span className="actor-label">{C[u.id].name}</span><DragonSprite/><i/>
+        <span className="actor-label">{C[u.id].name}</span>{C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}<i/>
       </div>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div>

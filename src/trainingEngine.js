@@ -1,11 +1,20 @@
-import { CARD_BY_ID as C, validateDeck } from './cards.js';
+import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
 import { createBattleField, spawnPosition, validSummon, advanceField, canStrike } from './battleField.js';
+import {
+  onHandExpanded, expandedCost, expandedCanPlay, expandedNeedsX, beginExpanded,
+  expandedChoose, expandedNext, tickExpanded, stageExpanded, attackExpanded,
+  leaveExpanded, enemyTestExpanded, activateExpanded,
+} from './expandedEngine.js';
 
 const STAGE = 60000;
 const ATTACK_INTERVAL = 1500;
 const isDragon = c => !!c && C[c.id]?.type === '随从' && C[c.id]?.tribe === '龙';
 const isMagic = c => !!c && C[c.id]?.type === '法术' && C[c.id]?.tribe === '龙语魔法';
 const dragons = g => g.board.filter(isDragon);
+const helpers = () => ({ random, log, hit, draw, addHand, instance, discard, finish, playTraining });
+function handEntered(g,c,reason='gain') {
+  if (C[c.id].faction || g.ext) onHandExpanded(g,c,helpers(),reason);
+}
 function random(g) {
   let x = g.seed | 0;
   x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
@@ -40,6 +49,7 @@ function hit(g, amount, source) {
   const armor = Math.min(g.dummy.armor, amount);
   const hp = Math.min(g.dummy.hp, amount - armor);
   g.dummy.armor -= armor; g.dummy.hp -= hp;
+  if (!g.dummy.hp && g.ext?.noDeathUntil>g.time) g.dummy.hp=1;
   g.damage[source] = (g.damage[source] || 0) + armor + hp;
   g.total += armor + hp;
   log(g, source + ' 造成 ' + (armor + hp) + ' 点伤害', 'damage');
@@ -56,20 +66,21 @@ function draw(g, bottom = false) {
     if (!g.hero.hp) { finish(g, 'loss'); return null; }
   }
   const card = bottom ? g.deck.pop() : g.deck.shift();
-  if (card) { g.hand.push(card); log(g, '抽到「' + C[card.id].name + '」'); }
+  if (card) { g.hand.push(card); log(g, '抽到「' + C[card.id].name + '」'); handEntered(g,card,'draw'); }
   return card || null;
 }
 function tutor(g, predicate) {
   const i = g.deck.findIndex(predicate);
   if (i < 0) { log(g, '牌库中没有符合条件的牌。'); return null; }
   const [card] = g.deck.splice(i, 1);
-  g.hand.push(card); log(g, '检索到「' + C[card.id].name + '」');
+  g.hand.push(card); log(g, '检索到「' + C[card.id].name + '」'); handEntered(g,card);
   return card;
 }
 function addHand(g, id, extra = {}) {
   const card = instance(g, id, extra);
   g.hand.push(card);
   log(g, '获得「' + C[id].name + '」');
+  handEntered(g,card);
   return card;
 }
 function prepend(g, tasks) { g.queue.unshift(...tasks); }
@@ -166,19 +177,25 @@ function drain(g) {
     log(g, '效果队列过长，训练已停止。', 'warning'); finish(g, 'stopped');
   }
 }
-export function createTraining(deck, seed = Date.now() >>> 0) {
-  const error = validateDeck(deck);
+export function createTraining(deck, seed = Date.now() >>> 0, {sandbox=false} = {}) {
+  const error = sandbox ? validateTestDeck(deck) : validateDeck(deck);
   if (error) throw new Error(error);
   const g = {
     status: 'mulligan', result: null, seed: seed || 1, serial: 0, eventId: 0,
     time: 0, stage: 1, nextStage: STAGE, mana: 1, maxMana: 1, dragonPlays: 0,
-    deck: [], hand: [], discard: [], board: [], deadDragons: [], field: createBattleField(),
+    deck: [], hand: [], discard: [], board: [], deadDragons: [], field: createBattleField(), initialDeck: [...deck],
     hero: { hp: 2000, armor: 0 }, dummy: { hp: 6000, armor: 2000 },
     fatigue: 0, damage: {}, total: 0, logs: [], queue: [], pending: null,
     orderUnlocked: false, orderArmed: false, orderUsedStage: 0,
   };
   g.deck = shuffle(g, deck.map(id => instance(g, id)));
   g.hand = g.deck.splice(0, 4);
+  const innate=g.deck.findIndex(c=>c.id==='lamp7');
+  if(innate>=0 && !g.hand.some(c=>c.id==='lamp7')) {
+    const [card]=g.deck.splice(innate,1);
+    if(g.hand.length===4) g.deck.push(g.hand.pop());
+    g.hand.push(card);
+  }
   return g;
 }
 export function beginTraining(state, replace = []) {
@@ -190,6 +207,7 @@ export function beginTraining(state, replace = []) {
   g.hand.push(...g.deck.splice(0, returned.length));
   g.deck = shuffle(g, [...g.deck, ...returned]);
   g.status = 'playing';
+  for (const c of [...g.hand]) handEntered(g,c);
   // Start-of-battle effects are based on the original deck, including the opening hand.
   const queens = [...g.hand, ...g.deck].filter(c => c.id === 'sindragosa').length;
   for (let i = 0; i < queens; i++) {
@@ -206,12 +224,19 @@ export function cardCost(g, card) {
   if (isMagic(card) && g.board.some(u => u.id === 'sindragosa' && dragons(g).some(d => d.uid !== u.uid))) cost -= 2;
   if (isDragon(card) && g.dragonPlays === 0 &&
       g.board.some(u => u.id === 'kalecgos' && dragons(g).some(d => d.uid !== u.uid))) cost -= 2;
-  return Math.max(0, cost);
+  return (def.faction || g.ext) ? expandedCost(g,card,cost) : Math.max(0, cost);
 }
-export function playTraining(state, uid, position = null) {
+export function playTraining(state, uid, position = null, opts = {}) {
   if (state.status !== 'playing' || state.pending) return state;
   const card = state.hand.find(c => c.uid === uid);
   if (!card || cardCost(state, card) > state.mana) return state;
+  if ((C[card.id].faction || state.ext) && !expandedCanPlay(state,card)) return state;
+  if (C[card.id].faction && expandedNeedsX(card) && !opts.x) {
+    const g=structuredClone(state);
+    g.pending={kind:'expanded',action:'prayerX',uid,options:[1,2,3,4,5].map(x=>({value:String(x),label:'祷告 '+x+' · '+x+' 次费用刷新'}))};
+    return g;
+  }
+  if (C[card.id].faction && ['随从','阵地'].includes(C[card.id].type) && position && !validSummon(state.field,position)) return state;
   if (isDragon(card) && position && !validSummon(state.field, position)) return state;
   // Vault requires a dragon in hand other than itself.
   if (card.id === 'vault' && !state.hand.some(isDragon)) return state;
@@ -220,7 +245,9 @@ export function playTraining(state, uid, position = null) {
   g.mana -= cardCost(g, c);
   g.hand = g.hand.filter(x => x.uid !== uid);
   log(g, '使用「' + C[c.id].name + '」', 'effect');
-  if (isDragon(c)) {
+  if (C[c.id].faction) {
+    beginExpanded(g,c,helpers(),{...opts,position});
+  } else if (isDragon(c)) {
     g.dragonPlays++;
     c.nextAttack = C[c.id].atk ? g.time + ATTACK_INTERVAL : null;
     c.pos = spawnPosition(g,position);
@@ -238,6 +265,7 @@ export function playTraining(state, uid, position = null) {
 }
 export function chooseTraining(state, value) {
   if (!state.pending || state.status !== 'playing' || !state.pending.options.some(o => o.value === value)) return state;
+  if (state.pending.kind==='expanded') return expandedChoose(structuredClone(state),value,helpers());
   const g = structuredClone(state);
   const { kind, discount } = g.pending;
   g.pending = null;
@@ -271,6 +299,9 @@ export function simulateDeath(state, uid) {
   const g = structuredClone(state);
   const index = g.board.findIndex(c => c.uid === uid);
   if (index < 0) return state;
+  if (C[g.board[index].id].faction) {
+    leaveExpanded(g,g.board[index],helpers()); tickExpanded(g,helpers()); return g;
+  }
   const [unit] = g.board.splice(index, 1);
   if (isDragon(unit)) g.deadDragons.push(unit.id);
   discard(g, unit);
@@ -281,8 +312,8 @@ export function advanceTraining(state, ms) {
   if (state.status !== 'playing' || state.pending || ms <= 0) return state;
   const g = structuredClone(state);
   const end = g.time + Math.min(ms, STAGE);
-  while (g.status === 'playing') {
-    const times = [g.nextStage, g.time + 50, ...g.board.filter(c => c.nextAttack != null).map(c => c.nextAttack)];
+  while (g.status === 'playing' && !g.pending) {
+    const times = [g.nextStage, g.time + 50, Math.max(g.time,expandedNext(g)), ...g.board.filter(c => c.nextAttack != null).map(c => c.nextAttack)];
     const next = Math.min(...times);
     if (next > end) { advanceField(g,end-g.time,() => random(g)); g.time = end; break; }
     advanceField(g,next-g.time,() => random(g));
@@ -292,18 +323,30 @@ export function advanceTraining(state, ms) {
       g.nextStage += STAGE; g.dragonPlays = 0; g.dummy.armor += 500;
       log(g, '第 ' + g.stage + ' 阶段，木桩获得 500 护盾。', 'effect');
       draw(g, g.orderArmed); g.orderArmed = false;
+      stageExpanded(g,helpers());
     }
-    for (const unit of g.board) {
+    tickExpanded(g,helpers());
+    for (const unit of [...g.board]) {
       if (g.status !== 'playing') break;
       if (unit.nextAttack === next) {
         if (canStrike(g,unit)) {
           unit.nextAttack += ATTACK_INTERVAL;
-          hit(g, C[unit.id].atk, C[unit.id].name);
+          if(unit.id==='taboo3') attackExpanded(g,unit,helpers());
+          hit(g, unit.atk ?? C[unit.id].atk, C[unit.id].name);
+          if(C[unit.id].faction && unit.id!=='taboo3') attackExpanded(g,unit,helpers());
         } else unit.nextAttack = next + 50;
       }
     }
   }
   return g;
+}
+export function simulateEnemyAction(state,event) {
+  if(state.status!=='playing' || state.pending) return state;
+  return enemyTestExpanded(structuredClone(state),event,helpers());
+}
+export function activateCard(state,uid) {
+  if(state.status!=='playing' || state.pending) return state;
+  return activateExpanded(structuredClone(state),uid,helpers());
 }
 export function stopTraining(state) {
   if (state.status !== 'playing') return state;

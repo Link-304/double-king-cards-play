@@ -148,15 +148,20 @@ function CardModal({ card, close }) {
 }
 function CardGallery({ onCard }) {
   const [type,setType] = useState('全部');
+  const [faction,setFaction] = useState('全部');
   const [search,setSearch] = useState('');
   const [sort,setSort] = useState('费用升序');
-  const cards = useMemo(() => PREVIEW_CARDS.filter(c => (type === '全部' || c.type === type) && c.name.includes(search.trim()))
-    .sort((a,b) => sort === '费用升序' ? a.cost-b.cost : b.cost-a.cost), [type,search,sort]);
+  const cards = useMemo(() => PREVIEW_CARDS.filter(c => (type === '全部' || c.type === type) &&
+    (faction === '全部' || (c.faction||'碧蓝之龙誓约')===faction) && c.name.includes(search.trim()))
+    .sort((a,b) => sort === '费用升序' ? a.cost-b.cost : b.cost-a.cost), [type,faction,search,sort]);
   return <>
-    <PageTitle icon={Layers3} eyebrow="CARD GALLERY" title="卡包" desc="浏览《碧蓝之龙誓约》卡牌与衍生效果。"/>
+    <PageTitle icon={Layers3} eyebrow="CARD GALLERY" title="卡包" desc="浏览各卡池的卡牌与衍生效果。"/>
     <div className="panel panel-body">
       <div className="gallery-tools">
         <label className="search-box"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜索卡牌名称"/></label>
+        <select value={faction} onChange={e => setFaction(e.target.value)} aria-label="选择卡池">
+          {['全部','碧蓝之龙誓约','太阳无影','虔诚祷告','禁忌'].map(f => <option key={f}>{f}</option>)}
+        </select>
         <select value={sort} onChange={e => setSort(e.target.value)} aria-label="卡牌排序"><option>费用升序</option><option>费用降序</option></select>
       </div>
       <Tabs tabs={CARD_TYPES} value={type} onChange={setType}/>
