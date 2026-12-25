@@ -1,0 +1,311 @@
+import { CARD_BY_ID as C, validateDeck } from './cards.js';
+import { createBattleField, spawnPosition, validSummon, advanceField, canStrike } from './battleField.js';
+
+const STAGE = 60000;
+const ATTACK_INTERVAL = 1500;
+const isDragon = c => !!c && C[c.id]?.type === '随从' && C[c.id]?.tribe === '龙';
+const isMagic = c => !!c && C[c.id]?.type === '法术' && C[c.id]?.tribe === '龙语魔法';
+const dragons = g => g.board.filter(isDragon);
+function random(g) {
+  let x = g.seed | 0;
+  x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+  g.seed = x >>> 0;
+  return g.seed / 4294967296;
+}
+function shuffle(g, list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random(g) * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+function instance(g, id, extra = {}) {
+  return { id, uid: 'i' + (++g.serial), delta: 0, bonus: 0, onEnter: false, onUse: false, ...extra };
+}
+function log(g, text, kind = 'info') {
+  g.logs.unshift({ time: g.time, text, kind, id: ++g.eventId });
+  g.logs = g.logs.slice(0, 100);
+}
+function discard(g, card) {
+  if (card.temporary) log(g, '临时加入牌库的「' + C[card.id].name + '」进入弃牌堆时销毁。');
+  else g.discard.push(card);
+}
+function finish(g, result) {
+  if (g.status !== 'playing') return;
+  g.status = 'ended'; g.result = result; g.pending = null; g.queue = [];
+  log(g, result === 'win' ? '木桩已被击败。' : result === 'loss' ? '训练因疲劳或无牌可抽而结束。' : '已手动结束训练。', 'end');
+}
+function hit(g, amount, source) {
+  if (g.status !== 'playing' || amount <= 0) return;
+  const armor = Math.min(g.dummy.armor, amount);
+  const hp = Math.min(g.dummy.hp, amount - armor);
+  g.dummy.armor -= armor; g.dummy.hp -= hp;
+  g.damage[source] = (g.damage[source] || 0) + armor + hp;
+  g.total += armor + hp;
+  log(g, source + ' 造成 ' + (armor + hp) + ' 点伤害', 'damage');
+  if (!g.dummy.hp) finish(g, 'win');
+}
+function draw(g, bottom = false) {
+  if (!g.deck.length) {
+    if (!g.discard.length) { finish(g, 'loss'); return null; }
+    g.deck = shuffle(g, g.discard.splice(0));
+    g.fatigue += 200;
+    const blocked = Math.min(g.hero.armor, g.fatigue);
+    g.hero.armor -= blocked; g.hero.hp = Math.max(0, g.hero.hp - g.fatigue + blocked);
+    log(g, '疲劳 ' + g.fatigue + '，护甲抵挡 ' + blocked, 'warning');
+    if (!g.hero.hp) { finish(g, 'loss'); return null; }
+  }
+  const card = bottom ? g.deck.pop() : g.deck.shift();
+  if (card) { g.hand.push(card); log(g, '抽到「' + C[card.id].name + '」'); }
+  return card || null;
+}
+function tutor(g, predicate) {
+  const i = g.deck.findIndex(predicate);
+  if (i < 0) { log(g, '牌库中没有符合条件的牌。'); return null; }
+  const [card] = g.deck.splice(i, 1);
+  g.hand.push(card); log(g, '检索到「' + C[card.id].name + '」');
+  return card;
+}
+function addHand(g, id, extra = {}) {
+  const card = instance(g, id, extra);
+  g.hand.push(card);
+  log(g, '获得「' + C[id].name + '」');
+  return card;
+}
+function prepend(g, tasks) { g.queue.unshift(...tasks); }
+function summon(g, id) {
+  const unit = instance(g, id, { nextAttack: C[id].atk ? g.time + ATTACK_INTERVAL : null, pos: spawnPosition(g) });
+  g.board.push(unit);
+  log(g, '召唤「' + C[id].name + '」');
+  return { kind: 'enter', unit };
+}
+function ask(g, kind, predicate, positions = false) {
+  const eligible = g.hand.filter(predicate);
+  if (!eligible.length) { log(g, '没有符合条件的手牌，跳过选择。'); return false; }
+  const options = eligible.flatMap(c => positions
+    ? [{ value: c.uid + ':bottom', label: C[c.id].name + ' · 牌库底' },
+       ...(dragons(g).length > 1 ? [{ value: c.uid + ':top', label: C[c.id].name + ' · 牌库顶' }] : [])]
+    : [{ value: c.uid, label: C[c.id].name + ' · ' + C[c.id].cost + ' 费' }]);
+  g.pending = { kind, options };
+  return true;
+}
+function resolveSpell(g, card) {
+  const bonus = card.bonus || 0;
+  switch (card.id) {
+    case 'order': {
+      const minions = shuffle(g, g.deck.filter(c => C[c.id].type === '随从'));
+      g.deck = [...g.deck.filter(c => C[c.id].type !== '随从'), ...minions];
+      g.orderUnlocked = true;
+      log(g, '随从已随机置于牌库底，主战者获得激发 0。'); break;
+    }
+    case 'encourage': tutor(g, dragons(g).length ? isMagic : isDragon); break;
+    case 'mirage': {
+      const extra = dragons(g).some(c => c.id !== 'mirror');
+      const tasks = [summon(g, 'mirror')];
+      if (extra) tasks.push(summon(g, 'mirror'));
+      prepend(g, tasks); break;
+    }
+    case 'rain': {
+      const b = dragons(g).length ? 100 : 0;
+      addHand(g, 'rage', { bonus: b }); addHand(g, 'stars', { bonus: b }); break;
+    }
+    case 'rage': hit(g, 100 + bonus, '龙之怒'); break;
+    case 'stars': hit(g, 500 + bonus, '龙星群'); if (g.status === 'playing') draw(g); break;
+    case 'vault':
+      if (dragons(g).length) prepend(g, [{ kind: 'vaultSpellChoice' }]);
+      ask(g, 'vaultDragon', isDragon); break;
+    case 'roar':
+      log(g, '训练木桩固定在场，无法返回牌库。');
+      if (dragons(g).length) ask(g, 'copyDragon', isDragon);
+      break;
+    case 'breath': {
+      const n = g.hand.filter(isDragon).length + dragons(g).length;
+      for (let i = 0; i < n && g.status === 'playing'; i++) hit(g, 100 + bonus, '龙息喷涌');
+      break;
+    }
+    case 'dance': {
+      tutor(g, isMagic);
+      const unit = tutor(g, isDragon);
+      if (unit && dragons(g).length) addHand(g, unit.id);
+      break;
+    }
+    case 'oathstone': {
+      const tasks = g.deadDragons.map(id => summon(g, id));
+      prepend(g, tasks); break;
+    }
+  }
+}
+function drain(g) {
+  let guard = 0;
+  while (g.status === 'playing' && !g.pending && g.queue.length && guard++ < 500) {
+    const task = g.queue.shift();
+    if (task.kind === 'spell') resolveSpell(g, task.card);
+    else if (task.kind === 'discard') discard(g, task.card);
+    else if (task.kind === 'onUse') {
+      if (task.card.onUse && dragons(g).length) {
+        const pool = dragons(g);
+        addHand(g, pool[Math.floor(random(g) * pool.length)].id);
+      }
+    } else if (task.kind === 'vaultSpellChoice') {
+      if (dragons(g).length) ask(g, 'vaultSpell', isMagic);
+    } else if (task.kind === 'enter') {
+      const unit = g.board.find(c => c.uid === task.unit.uid);
+      if (!unit) continue;
+      if (unit.onEnter) addHand(g, unit.id);
+      if (unit.id === 'hatchling') ask(g, 'hatchling', isDragon, true);
+      if (unit.id === 'wanderer') {
+        // The newly entered wanderer itself satisfies “存在龙随从”.
+        addHand(g, 'dance', { delta: dragons(g).length ? -1 : 0 });
+      }
+      if (unit.id === 'cloud' && ask(g, 'cloud', isDragon)) {
+        g.pending.discount = dragons(g).some(u => u.uid !== unit.uid) ? -1 : 0;
+      }
+    }
+  }
+  if (guard >= 500 && g.queue.length) {
+    log(g, '效果队列过长，训练已停止。', 'warning'); finish(g, 'stopped');
+  }
+}
+export function createTraining(deck, seed = Date.now() >>> 0) {
+  const error = validateDeck(deck);
+  if (error) throw new Error(error);
+  const g = {
+    status: 'mulligan', result: null, seed: seed || 1, serial: 0, eventId: 0,
+    time: 0, stage: 1, nextStage: STAGE, mana: 1, maxMana: 1, dragonPlays: 0,
+    deck: [], hand: [], discard: [], board: [], deadDragons: [], field: createBattleField(),
+    hero: { hp: 2000, armor: 0 }, dummy: { hp: 6000, armor: 2000 },
+    fatigue: 0, damage: {}, total: 0, logs: [], queue: [], pending: null,
+    orderUnlocked: false, orderArmed: false, orderUsedStage: 0,
+  };
+  g.deck = shuffle(g, deck.map(id => instance(g, id)));
+  g.hand = g.deck.splice(0, 4);
+  return g;
+}
+export function beginTraining(state, replace = []) {
+  if (state.status !== 'mulligan') return state;
+  const g = structuredClone(state);
+  const selected = new Set(replace);
+  const returned = g.hand.filter(c => selected.has(c.uid));
+  g.hand = g.hand.filter(c => !selected.has(c.uid));
+  g.hand.push(...g.deck.splice(0, returned.length));
+  g.deck = shuffle(g, [...g.deck, ...returned]);
+  g.status = 'playing';
+  // Start-of-battle effects are based on the original deck, including the opening hand.
+  const queens = [...g.hand, ...g.deck].filter(c => c.id === 'sindragosa').length;
+  for (let i = 0; i < queens; i++) {
+    g.deck.push(instance(g, 'malygos', { temporary: true }), instance(g, 'oathstone', { temporary: true }));
+    shuffle(g, g.deck);
+    log(g, '辛达苟萨将两张王牌加入牌库。', 'effect');
+  }
+  log(g, '训练开始，进入第 1 费用阶段。', 'effect');
+  return g;
+}
+export function cardCost(g, card) {
+  const def = C[card.id];
+  let cost = def.cost + (card.delta || 0);
+  if (isMagic(card) && g.board.some(u => u.id === 'sindragosa' && dragons(g).some(d => d.uid !== u.uid))) cost -= 2;
+  if (isDragon(card) && g.dragonPlays === 0 &&
+      g.board.some(u => u.id === 'kalecgos' && dragons(g).some(d => d.uid !== u.uid))) cost -= 2;
+  return Math.max(0, cost);
+}
+export function playTraining(state, uid, position = null) {
+  if (state.status !== 'playing' || state.pending) return state;
+  const card = state.hand.find(c => c.uid === uid);
+  if (!card || cardCost(state, card) > state.mana) return state;
+  if (isDragon(card) && position && !validSummon(state.field, position)) return state;
+  // Vault requires a dragon in hand other than itself.
+  if (card.id === 'vault' && !state.hand.some(isDragon)) return state;
+  const g = structuredClone(state);
+  const c = g.hand.find(x => x.uid === uid);
+  g.mana -= cardCost(g, c);
+  g.hand = g.hand.filter(x => x.uid !== uid);
+  log(g, '使用「' + C[c.id].name + '」', 'effect');
+  if (isDragon(c)) {
+    g.dragonPlays++;
+    c.nextAttack = C[c.id].atk ? g.time + ATTACK_INTERVAL : null;
+    c.pos = spawnPosition(g,position);
+    g.board.push(c); prepend(g, [{ kind: 'enter', unit: c }]);
+  } else {
+    const repeat = isMagic(c) &&
+      g.board.some(u => u.id === 'malygos' && dragons(g).some(d => d.uid !== u.uid));
+    const tasks = [];
+    for (let i = 0; i < (repeat ? 2 : 1); i++) tasks.push({ kind: 'onUse', card: c }, { kind: 'spell', card: c });
+    tasks.push({ kind: 'discard', card: c });
+    prepend(g, tasks);
+  }
+  drain(g);
+  return g;
+}
+export function chooseTraining(state, value) {
+  if (!state.pending || state.status !== 'playing' || !state.pending.options.some(o => o.value === value)) return state;
+  const g = structuredClone(state);
+  const { kind, discount } = g.pending;
+  g.pending = null;
+  const [uid, position] = value.split(':');
+  const card = g.hand.find(c => c.uid === uid);
+  if (!card) return state;
+  if (kind === 'vaultDragon') { card.onEnter = true; log(g, '「' + C[card.id].name + '」获得入场复制效果。'); }
+  if (kind === 'vaultSpell') { card.onUse = true; log(g, '「' + C[card.id].name + '」获得使用复制效果。'); }
+  if (kind === 'copyDragon') addHand(g, card.id);
+  if (kind === 'cloud') addHand(g, card.id, { delta: discount || 0 });
+  if (kind === 'hatchling') {
+    const copy = instance(g, card.id, {
+      temporary: true, delta: card.delta || 0, bonus: card.bonus || 0,
+      onEnter: !!card.onEnter, onUse: !!card.onUse,
+    });
+    if (position === 'top') g.deck.unshift(copy); else g.deck.push(copy);
+    log(g, '将「' + C[card.id].name + '」的复制放入牌库' + (position === 'top' ? '顶。' : '底。'));
+  }
+  drain(g);
+  return g;
+}
+export function exciteOrder(state) {
+  if (state.status !== 'playing' || state.pending || !state.orderUnlocked || state.orderUsedStage === state.stage) return state;
+  const g = structuredClone(state);
+  g.orderUsedStage = g.stage; g.orderArmed = true;
+  log(g, '激发 0：下次费用刷新从牌库底抽牌。', 'effect');
+  return g;
+}
+export function simulateDeath(state, uid) {
+  if (state.status !== 'playing' || state.pending) return state;
+  const g = structuredClone(state);
+  const index = g.board.findIndex(c => c.uid === uid);
+  if (index < 0) return state;
+  const [unit] = g.board.splice(index, 1);
+  if (isDragon(unit)) g.deadDragons.push(unit.id);
+  discard(g, unit);
+  log(g, '模拟「' + C[unit.id].name + '」死亡。', 'warning');
+  return g;
+}
+export function advanceTraining(state, ms) {
+  if (state.status !== 'playing' || state.pending || ms <= 0) return state;
+  const g = structuredClone(state);
+  const end = g.time + Math.min(ms, STAGE);
+  while (g.status === 'playing') {
+    const times = [g.nextStage, g.time + 50, ...g.board.filter(c => c.nextAttack != null).map(c => c.nextAttack)];
+    const next = Math.min(...times);
+    if (next > end) { advanceField(g,end-g.time,() => random(g)); g.time = end; break; }
+    advanceField(g,next-g.time,() => random(g));
+    g.time = next;
+    if (g.nextStage === next) {
+      g.stage++; g.maxMana = Math.min(10, g.maxMana + 1); g.mana = g.maxMana;
+      g.nextStage += STAGE; g.dragonPlays = 0; g.dummy.armor += 500;
+      log(g, '第 ' + g.stage + ' 阶段，木桩获得 500 护盾。', 'effect');
+      draw(g, g.orderArmed); g.orderArmed = false;
+    }
+    for (const unit of g.board) {
+      if (g.status !== 'playing') break;
+      if (unit.nextAttack === next) {
+        if (canStrike(g,unit)) {
+          unit.nextAttack += ATTACK_INTERVAL;
+          hit(g, C[unit.id].atk, C[unit.id].name);
+        } else unit.nextAttack = next + 50;
+      }
+    }
+  }
+  return g;
+}
+export function stopTraining(state) {
+  if (state.status !== 'playing') return state;
+  const g = structuredClone(state); finish(g, 'stopped'); return g;
+}
