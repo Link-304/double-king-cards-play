@@ -94,6 +94,7 @@ export function TrainingArena({ store, onCard }) {
     return () => { window.removeEventListener('keydown',down); window.removeEventListener('keyup',up); window.removeEventListener('blur',blur); };
   }, [game?.status, !!game?.pending, paused]);
   function start() {
+    if (!store.active) return;
     setGame(createTraining(store.active.ids,undefined,{sandbox:!!store.active.sandbox})); setSelected([]); setPaused(false); setPlacing(null);
   }
   function select(uid) { setSelected(s => s.includes(uid) ? s.filter(x => x !== uid) : [...s, uid]); }
@@ -101,11 +102,15 @@ export function TrainingArena({ store, onCard }) {
     <Battlefield/>
     <div className="panel panel-body">
       <div className="eyebrow">TARGET PROFILE</div><h2>训练准备</h2>
-      <label className="field">选择编队<select value={store.activeId} onChange={e => store.activate(e.target.value)}>{store.decks.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      <label className="field">选择编队<select value={store.activeId ?? ''} disabled={!store.decks.length} onChange={e => store.activate(e.target.value)}>
+        {!store.decks.length && <option value="">暂无编队</option>}
+        {store.decks.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select></label>
       <div className="stat-row"><span>木桩生命</span><strong>6,000</strong></div>
       <div className="stat-row"><span>初始护盾</span><strong>2,000</strong></div>
       <div className="stat-row"><span>每阶段护盾</span><strong>+500</strong></div>
-      <button className="primary-action enabled" onClick={start}><Play size={17}/>开始训练</button>
+      <button className="primary-action enabled" disabled={!store.active} onClick={start}><Play size={17}/>开始训练</button>
+      {!store.active && <p className="muted"><a className="text-link" href="#/build">前往构筑创建编队</a></p>}
       <div className="notice">木桩会在全场随机移动。随从接近目标后自动攻击。</div>
     </div>
   </div>;

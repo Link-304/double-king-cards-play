@@ -7,7 +7,7 @@ import { isBuiltinDeck } from './deckStore.js';
 function counts(ids) {
   return ids.reduce((map, id) => ({ ...map, [id]: (map[id] || 0) + 1 }), {});
 }
-function DeleteDeckDialog({ deck, active, onCancel, onConfirm }) {
+function DeleteDeckDialog({ deck, active, nextDeck, onCancel, onConfirm }) {
   const dialog = useRef(null);
   const cancel = useRef(null);
   useEffect(() => {
@@ -38,7 +38,7 @@ function DeleteDeckDialog({ deck, active, onCancel, onConfirm }) {
       <div className="panel-body">
         <h2 id="delete-deck-title">删除编队</h2>
         <p id="delete-deck-description" className="muted">确定删除「{deck.name}」吗？删除后无法恢复。
-          {active && ' 当前编队将切换至初始模板。'}</p>
+          {active && (nextDeck ? ' 当前编队将切换至「' + nextDeck.name + '」。' : ' 删除后将没有启用的编队。')}</p>
         <div className="delete-deck-actions">
           <button ref={cancel} className="secondary-action" onClick={onCancel}>取消</button>
           <button className="danger-action" onClick={onConfirm}>确认删除</button>
@@ -49,16 +49,16 @@ function DeleteDeckDialog({ deck, active, onCancel, onConfirm }) {
 }
 export function DeckBuilder({ store, onCard }) {
   const [tab, setTab] = useState('卡组');
-  const [draft, setDraft] = useState([...store.active.ids]);
-  const [name, setName] = useState(store.active.name + ' · 改编');
+  const [draft, setDraft] = useState([...(store.active?.ids ?? [])]);
+  const [name, setName] = useState(store.active ? store.active.name + ' · 改编' : '新编队');
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [faction, setFaction] = useState('全部');
-  const [sandbox, setSandbox] = useState(!!store.active.sandbox);
+  const [sandbox, setSandbox] = useState(!!store.active?.sandbox);
   const [deleting, setDeleting] = useState(null);
   const closeDelete = React.useCallback(() => setDeleting(null), []);
   const tally = counts(draft);
-  const activeCounts = counts(store.active.ids);
+  const activeCounts = counts(store.active?.ids ?? []);
   const aces = draft.filter(id => C[id].ace).length;
   const error = sandbox ? validateTestDeck(draft) : validateDeck(draft);
   function canAdd(id) {
@@ -69,6 +69,10 @@ export function DeckBuilder({ store, onCard }) {
   function newTestDeck() {
     setDraft([]); setName('新测试编队'); setSandbox(true); setFaction('全部');
     setMessage(''); setTab('编辑');
+  }
+  function loadTemplate() {
+    setDraft([...TEMPLATE_DECK]); setName('碧蓝之龙誓约 · 改编'); setSandbox(false);
+    setMessage('已载入初始模板到编辑区。'); setTab('编辑');
   }
   function load(deck) {
     store.activate(deck.id); setDraft([...deck.ids]); setSandbox(!!deck.sandbox); setName(deck.name + ' · 改编'); setMessage('已加载「' + deck.name + '」。'); setTab('卡组');
@@ -84,13 +88,19 @@ export function DeckBuilder({ store, onCard }) {
   return <div className="panel panel-body">
     <div className="tabs" role="tablist">{['卡组','编辑','编队'].map(t => <button key={t} role="tab" aria-selected={t === tab} className={t === tab ? 'selected' : ''} onClick={() => { setTab(t); setMessage(''); }}>{t}</button>)}</div>
     {message && <div className="notice"><Check size={17}/>{message}</div>}
-    {tab === '卡组' && <>
+    {tab === '卡组' && (store.active ? <>
       <div className="subheading"><div><div className="eyebrow">ACTIVE DECK</div><h2>{store.active.name}</h2><p className="muted">当前使用的卡组 · {store.active.ids.length} 张</p></div><div className="command-buttons">
         <button className="secondary-action" onClick={newTestDeck}>新建测试编队</button>
         <button className="secondary-action" onClick={() => { setDraft([...store.active.ids]); setSandbox(!!store.active.sandbox); setName(store.active.name + ' · 改编'); setTab('编辑'); }}>编辑卡组</button></div></div>
       <div className="deck-list">{Object.entries(activeCounts).sort(([a],[b]) => C[a].cost-C[b].cost).map(([id,n]) =>
         <button className="deck-line" key={id} onClick={() => onCard(C[id])}><span className="mini-cost">{C[id].cost}</span><span>{C[id].name}</span>{C[id].ace && <Crown size={14}/>}<b>×{n}</b></button>)}</div>
-    </>}
+    </> : <div className="empty-state">
+      <h2>暂无启用的编队</h2><p>创建新编队，或从初始模板开始编辑。</p>
+      <div className="delete-deck-actions">
+        <button className="secondary-action" onClick={loadTemplate}>载入初始模板</button>
+        <button className="primary-action enabled" onClick={newTestDeck}>新建测试编队</button>
+      </div>
+    </div>)}
     {tab === '编辑' && <div className="builder-preview">
       <div>
         <div className="subheading"><h2>可用卡牌</h2></div>
@@ -115,16 +125,24 @@ export function DeckBuilder({ store, onCard }) {
         <button className="secondary-action wide" onClick={() => { setDraft([...TEMPLATE_DECK]); setSandbox(false); setMessage('已载入初始模板到编辑区。'); }}>载入初始模板</button>
       </div>
     </div>}
-    {tab === '编队' && <div className="team-list">{store.decks.map(d => <div className="team-entry" key={d.id}>
+    {tab === '编队' && <div className="team-list">{!store.decks.length && <div className="empty-state">
+      <p>暂无编队</p><button className="secondary-action" onClick={newTestDeck}>新建测试编队</button>
+    </div>}{store.decks.map(d => <div className="team-entry" key={d.id}>
       <Layers3 size={22}/><div><strong>{d.name}</strong><p>{isBuiltinDeck(d.id) ? '初始模板' : '本地编队'} · {d.ids.length} 张</p></div>
       <div className="team-entry-actions">
         <button className="secondary-action" onClick={() => load(d)}>{d.id === store.activeId ? '查看当前' : '启用'}</button>
-        {!isBuiltinDeck(d.id) && <button className="danger-action" aria-label={'删除' + d.name} onClick={() => setDeleting(d)}><X size={16}/>删除</button>}
+        <button className="danger-action" aria-label={'删除' + d.name} onClick={() => setDeleting(d)}><X size={16}/>删除</button>
       </div>
     </div>)}</div>}
-    {deleting && <DeleteDeckDialog deck={deleting} active={deleting.id === store.activeId} onCancel={closeDelete}
+    {deleting && <DeleteDeckDialog deck={deleting} active={deleting.id === store.activeId}
+      nextDeck={store.decks.find(d => d.id !== deleting.id)} onCancel={closeDelete}
       onConfirm={() => {
         store.remove(deleting.id);
+        if (deleting.id === store.activeId) {
+          const next = store.decks.find(d => d.id !== deleting.id);
+          setDraft([...(next?.ids ?? [])]); setSandbox(!!next?.sandbox);
+          setName(next ? next.name + ' · 改编' : '新编队');
+        }
         setMessage('已删除「' + deleting.name + '」。');
         setDeleting(null);
       }}/>}

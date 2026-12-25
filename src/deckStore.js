@@ -1,25 +1,36 @@
 import { useEffect, useState } from 'react';
 import { BUILTIN_DECKS, validateDeck, validateTestDeck } from './cards.js';
 
-const BUILTIN = BUILTIN_DECKS[0];
-const initial = () => ({ activeId: 'builtin', decks: BUILTIN_DECKS });
+const initial = () => ({
+  activeId: BUILTIN_DECKS[0]?.id ?? null,
+  decks: BUILTIN_DECKS.map(deck => ({ ...deck, ids: [...deck.ids] })),
+});
 export const isBuiltinDeck = id => BUILTIN_DECKS.some(deck => deck.id === id);
 
 export function removeSavedDeck(store, id) {
-  if (isBuiltinDeck(id) || !store.decks.some(deck => deck.id === id)) return store;
+  if (!store.decks.some(deck => deck.id === id)) return store;
+  const decks = store.decks.filter(deck => deck.id !== id);
   return {
     ...store,
-    decks: store.decks.filter(deck => deck.id !== id),
-    activeId: store.activeId === id ? BUILTIN.id : store.activeId,
+    decks,
+    activeId: store.activeId === id ? (decks[0]?.id ?? null) : store.activeId,
   };
+}
+export function restoreDeckStore(saved) {
+  if (!saved || !Array.isArray(saved.decks)) return initial();
+  const seen = new Set();
+  const decks = saved.decks.filter(d => {
+    if (!d || typeof d.id !== 'string' || seen.has(d.id) || typeof d.name !== 'string' ||
+        (d.sandbox ? validateTestDeck(d.ids) : validateDeck(d.ids))) return false;
+    seen.add(d.id);
+    return true;
+  });
+  return { decks, activeId: decks.some(d => d.id === saved.activeId) ? saved.activeId : (decks[0]?.id ?? null) };
 }
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem('dkc-decks-v1') || 'null');
-    if (!saved || !Array.isArray(saved.decks)) return initial();
-    const decks = [...BUILTIN_DECKS, ...saved.decks.filter(d => !BUILTIN_DECKS.some(b => b.id === d.id) && typeof d.id === 'string' &&
-      typeof d.name === 'string' && !(d.sandbox ? validateTestDeck(d.ids) : validateDeck(d.ids)))];
-    return { decks, activeId: decks.some(d => d.id === saved.activeId) ? saved.activeId : 'builtin' };
+    return restoreDeckStore(saved);
   } catch { return initial(); }
 }
 export function useDeckStore() {
@@ -27,7 +38,7 @@ export function useDeckStore() {
   useEffect(() => {
     try { localStorage.setItem('dkc-decks-v1', JSON.stringify(store)); } catch {}
   }, [store]);
-  const active = store.decks.find(d => d.id === store.activeId) || BUILTIN;
+  const active = store.decks.find(d => d.id === store.activeId) || null;
   function activate(id) {
     setStore(s => s.decks.some(d => d.id === id) ? { ...s, activeId: id } : s);
   }
