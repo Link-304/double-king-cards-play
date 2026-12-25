@@ -125,6 +125,7 @@ export function leaveExpanded(g,u,H) {
   }
   if(id==='lamp9') for(const c of [...g.hand].filter(c=>!witness(c))) {g.hand.splice(g.hand.indexOf(c),1); H.discard(g,c);}
   if(id==='lamp26') enqueue(g,'lamp5',{summon:true});
+  if(id==='lamp23') {gain(g,'lamp5',H); markRandom(g,g.hand.filter(c=>!witness(c)),1,H);}
   if(id==='lamp38' && !state(g).usedAce) returnDiscard(g,Infinity,H);
   if(id==='lamp40') H.hit(g,200*((state(g).inmiSpent-(u.inmiStart||0))+(state(g).eggs-(u.eggStart||0))),'暴裂的光芒');
   if(id==='lamp44') for(const enemy of state(g).enemyBoard) { enemy.atk=(enemy.atk||0)+600; enemy.hp=(enemy.hp||0)+600; }
@@ -268,7 +269,7 @@ function resolve(g,id,H,x=5,ctx={}) {
       for(let i=0;i<n;i++) gain(g,pick(['lamp4','lamp5'],H,g),H);
       if(ctx.enter) {const u=getUnit(g,ctx.enter); if(u) u.atk=Math.max(0,u.atk-100);} break;
     }
-    case 'lamp20': chooseZone(g,H,'markTwo','hand'); break;
+    case 'lamp20': choose(g,H,'markTwo',[...g.hand,...g.deck]); break;
     case 'lamp21': break;
     case 'lamp22': H.hit(g,100,'明光门徒'); if(e.enemyWitness || e.enemyAllWitness) H.hit(g,100,'明光门徒'); break;
     case 'lamp23': gain(g,'lamp5',H); markRandom(g,g.hand.filter(c=>!witness(c)),1,H); break;
@@ -334,7 +335,7 @@ function resolve(g,id,H,x=5,ctx={}) {
     case 'prayer2': chooseZone(g,H,'balance','deck',c=>isPrayer(c)&&C[c.id].text.includes('〔祷告X〕') &&
       (C[c.id].cost===6 || g.deck.some(d=>d.uid!==c.uid && isPrayer(d) && C[d.id].text.includes('〔祷告X〕') && C[d.id].cost===6-C[c.id].cost))); break;
     case 'prayer3':
-      for(const id of g.initialDeck||[]) if(isPrayer({id})) enqueue(g,id,{freeCard:H.instance(g,id),x:5}); break;
+      for(const id of g.initialDeck||[]) if(C[id].tribe==='祷文') enqueue(g,id,{freeCard:H.instance(g,id),x:5}); break;
     case 'prayer4': for(let i=0;i<x+1;i++) H.hit(g,100,'纷争祷文'); break;
     case 'prayer5': case 'prayer12': case 'prayer25': break; // No enemy minions in the training dummy.
     case 'prayer6': g.hero.armor+=200*x; break;
@@ -407,6 +408,11 @@ export function flushExpanded(g,H) {
       else if(task.equip) deploy(g,task.id,H,task.equip);
       else if(task.freeCard) {
         const c=task.freeCard, d=C[c.id];
+        if(d.type!=='法术' && named(g,'lamp37').length && !['lamp5','lamp26'].includes(c.id)) {
+          const cost=expandedCost(g,c,d.cost);
+          if(g.mana<cost) {H.discard(g,c); continue;}
+          g.mana-=cost;
+        }
         if(prayerSpell(c)) e.delayed.push({card:c,x:task.x||5,due:Math.max(g.time,g.nextStage+((task.x||5)-1)*MINUTE-e.prayerAdvance)});
         else if(d.type==='法术') enqueue(g,c.id,{resolve:c,x:task.x});
         else deploy(g,c.id,H,c);
@@ -457,7 +463,7 @@ export function expandedChoose(g,value,H) {
     case 'markTwo': {
       if(card) {
         const old=mark(card,g,H), total=(p.total||0)+(old?1:0);
-        if(!p.second && chooseZone(g,H,'markTwo','hand',c=>c.uid!==value,{second:true,total})) break;
+        if(!p.second && choose(g,H,'markTwo',[...g.hand,...g.deck].filter(c=>c.uid!==value),{second:true,total})) break;
         for(let i=0;i<total;i++) deploy(g,'lamp5',H);
       }
       drawN(g,1,H); break;
@@ -537,7 +543,7 @@ export function stageExpanded(g,H) {
     switch(u.id) {
       case 'lamp0': if(!g.pending) chooseSkill(g,H,u); break;
       case 'lamp11': enqueue(g,'lamp11',{enter:u.uid}); u.hp-=100; break;
-      case 'lamp16': enqueue(g,'lamp4',{resolve:H.instance(g,'lamp4')}); u.hp-=300; break;
+      case 'lamp16': u.hp-=300; break;
       case 'lamp17': if(!witness(u)) {u.atk=Math.max(0,u.atk-100);u.hp-=100;} gain(g,'lamp4',H); break;
       case 'lamp21': break;
       case 'lamp27': if(e.lastInmi && e.lastEgg) deploy(g,'lamp26',H); break;
