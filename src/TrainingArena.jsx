@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Crown, Flag, Pause, Play, RotateCcw, Sparkles, Target, Timer, Zap } from 'lucide-react';
+import { ArrowRight, Crown, Flag, Pause, Play, RotateCcw, Sparkles, Target, Timer, Zap } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
 import { CardArt } from './art.jsx';
 import { Battlefield, BattlePiles } from './Battlefield.jsx';

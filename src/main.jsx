@@ -4,7 +4,7 @@ import {
   ArrowRight, BookOpen, ChevronRight, CircleHelp,
   Clipboard, Copy, Crown, Layers3, LockKeyhole, PackageOpen,
   Search, Settings2, SlidersHorizontal, Target, Users, X,
-} from 'lucide-react';
+} from './pixelIcons.jsx';
 import { ArenaArt, CardArt, Crest, DummyArt, MenuEmblem } from './art.jsx';
 import { TYPES as CARD_TYPES, CARDS as PREVIEW_CARDS } from './cards.js';
 import { useDeckStore } from './deckStore.js';
@@ -12,6 +12,7 @@ import { DeckBuilder } from './DeckBuilder.jsx';
 import { TrainingArena } from './TrainingArena.jsx';
 import './styles.css';
 import './bright.css';
+import './pixel-polish.css';
 
 const MENU_ITEMS = [
   { id: 'build', title: '构筑', en: 'DECK BUILDER', desc: '管理卡组与编队', icon: Layers3, tone: 'teal', no: '01' },

@@ -1,0 +1,119 @@
+/* Enamel, brass and stone finishes shared by the lobby and battle screens. */
+.pixel-sprite, .pixel-icon image { image-rendering: pixelated; }
+.app {
+  background:
+    radial-gradient(ellipse at 50% -15%,#fff5ca 0,transparent 45%),
+    linear-gradient(135deg,#ffffff0a 25%,transparent 25%) 0 0 / 32px 32px,
+    linear-gradient(160deg,#e4f5f0,#c4e6e7 68%,#d6eee6);
+}
+.arena-art { object-fit: cover; object-position: center; }
+.court-art { object-fit: fill; }
+.field-actor > img { display: block; width: 100%; height: auto; filter: drop-shadow(0 2px 0 #204b4855); }
+.field-actor .dummy-art { width: 100%; }
+.card-art { object-fit: cover; object-position: center; }
+.site-header {
+  background:
+    repeating-linear-gradient(135deg, #ffffff08 0 1px, transparent 1px 12px),
+    linear-gradient(180deg,#257c9e 0%,#155875 52%,#124a65 100%);
+  border-top-color: #ffdb83;
+  border-bottom-color: #103f59;
+  box-shadow: 0 2px 0 #64b6be, 0 5px 14px #1f607a36;
+}
+.brand strong { color: #fff0b5; text-shadow: 0 2px #9c612d, 0 3px #173e55; }
+.brand svg { filter: drop-shadow(0 2px 0 #123b52); }
+.top-nav a { color: #e4f7f6; }
+.top-nav a.active, .top-nav a:hover {
+  background: linear-gradient(#fff0b5,#efbb5d);
+  color: #234759;
+  border: 1px solid #ffe5a1;
+  box-shadow: inset 0 1px #fff8d4, 0 3px #9a6533;
+}
+.local-badge {
+  background: linear-gradient(#21677b,#164e66);
+  border-color: #6aaeb8;
+  box-shadow: inset 0 1px #a5e4e23d;
+}
+.hero {
+  border-color: #3a8194;
+  background: #176e91;
+  box-shadow: inset 0 0 0 2px #a2dce0, 0 4px #6ca6af, 0 10px 22px #1f647936;
+}
+.hero-fade {
+  background: linear-gradient(90deg,#1b718e 0%,#1b718e 26%,#1b718ef5 33%,#1b718eb0 40%,#1b718e35 49%,transparent 58%);
+}
+.hero-content::before {
+  background: url('/art/lobby-engraving.png') right bottom / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: .22;
+  mask-image: none;
+}
+.hero h1 {
+  color: #fff0b0;
+  -webkit-text-stroke: .5px #ffebad;
+  text-shadow: 0 2px #b57731, 0 4px #184d67, 0 6px #184d6766;
+}
+.hero .mode-button, .primary-action.enabled:not(:disabled) {
+  position: relative;
+  box-shadow: inset 0 1px #ffffffa0, inset 0 -2px #7a522526, 0 3px #986229;
+}
+.hero .training-button {
+  box-shadow: inset 0 1px #c6fff0, inset 0 -2px #087f7929, 0 3px #087b89;
+}
+.mode-icon .pixel-icon, .header-right .pixel-icon { width: 27px; height: 27px; }
+.mode-arrow.pixel-icon { width: 20px; height: 20px; }
+.scene-tag { background: #18576bdc; border-color: #b4e3df; }
+.frame-corners i { border-color: #ffe194; }
+.frame-corners i::after { background: #ffe194; }
+.menu-tile {
+  border-width: 1px;
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg,#ffffff5c,transparent 35%),
+    repeating-linear-gradient(135deg,transparent 0 12px,#ffffff25 12px 13px),
+    linear-gradient(145deg,var(--tint),var(--tile));
+  box-shadow: inset 0 1px #ffffffcf, inset 0 0 0 2px #ffffff39, 0 4px #63a99f;
+}
+.menu-tile.gold { box-shadow: inset 0 1px #fff7d4, inset 0 0 0 2px #ffffff39, 0 4px #c18c3b; }
+.menu-tile.violet { box-shadow: inset 0 1px #ffffffcf, inset 0 0 0 2px #ffffff39, 0 4px #a77ec6; }
+.menu-tile.blue { box-shadow: inset 0 1px #ffffffcf, inset 0 0 0 2px #ffffff39, 0 4px #609ac4; }
+.tile-emblem svg { filter: drop-shadow(0 3px 0 #19465d42); }
+.guide-strip, .panel, .modal {
+  border-color: #79a9b4;
+  background:
+    linear-gradient(180deg,#ffffffa6,transparent 46%),
+    linear-gradient(145deg,#f4fcf4,#dceee9);
+  box-shadow: inset 0 1px #fff, inset 0 0 0 2px #ffffff55, 0 3px #8ab4bb, 0 6px 16px #357b8b1c;
+}
+.page-title {
+  background:
+    repeating-linear-gradient(135deg,#ffffff22 0 1px,transparent 1px 11px),
+    linear-gradient(110deg,#aee4d8,#d7f1e8 64%,#add9e9);
+  border-color: #75aab7;
+  border-left-color: #df9e3d;
+}
+.card-preview, .hand-card, .edit-line, .team-entry, .board-unit, .build-summary, .team-slot {
+  border-color: #8db7b9;
+  box-shadow: inset 0 1px #ffffffb3, 0 2px #a1c3c4;
+}
+.card-preview:hover, .hand-card.marked { border-color: #c38b32; }
+.battle-hud {
+  background: linear-gradient(#e3faec,#b8e6d8);
+  border-bottom-color: #59a99c;
+}
+.battlefield { border-color: #38899a; }
+.battle-controls, .battle-piles {
+  background: linear-gradient(#f2fcf1,#d4ebe4);
+}
+.pixel-icon { flex-shrink: 0; vertical-align: middle; }
+.page-icon .pixel-icon { width: 39px; height: 39px; }
+.icon-button .pixel-icon { width: 25px; height: 25px; }
+.small-button .pixel-icon, .battle-controls button .pixel-icon, .battle-piles button .pixel-icon {
+  width: 19px; height: 19px;
+}
+.hero-actor > img, .dummy-actor > img, .dragon-actor > img { image-rendering: pixelated; }
+@media (max-width: 850px) {
+  .hero-fade { background: linear-gradient(90deg,#1b718e 0%,#1b718e 28%,#1b718eed 40%,#1b718e50 55%,transparent 68%); }
+}
+@media (max-width: 580px) {
+  .hero-fade { background: linear-gradient(0deg,#1b718e 0%,#1b718e 50%,#1b718e00 72%); }
+}

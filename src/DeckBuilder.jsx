@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Crown, Minus, Plus, Search, Save, Layers3 } from 'lucide-react';
+import { Check, Crown, Minus, Plus, Search, Save, Layers3 } from './pixelIcons.jsx';
 import { CARDS, CARD_BY_ID as C, TEMPLATE_DECK, validateDeck } from './cards.js';
 import { CardArt } from './art.jsx';
 

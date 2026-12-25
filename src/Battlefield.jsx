@@ -1,37 +1,11 @@
 import React, { useState } from 'react';
-import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from 'lucide-react';
+import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
 import { createBattleField, validSummon, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
-import { DragonSprite, DummyArt, HeroSprite } from './art.jsx';
+import { artUrl, DragonSprite, DummyArt, HeroSprite } from './art.jsx';
 
 function Court() {
-  return <svg className="court-art" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true" shapeRendering="crispEdges">
-    <defs>
-      <pattern id="courtTiles" width="60" height="60" patternUnits="userSpaceOnUse">
-        <path d="M0 0h60v60H0z" fill="#62b9ab"/><path d="M0 0h30v30H0zM30 30h30v30H30z" fill="#71c5b4"/>
-        <path d="M0 0h60v2H0zM0 0h2v60H0z" fill="#479c92"/>
-        <path d="M3 3h25v1H3zM33 33h24v1H33z" fill="#a1dfca" opacity=".8"/>
-        <path d="M6 7h4v2H6zM10 9h2v2h-2zM48 49h5v2h-5zM39 12h3v2h-3z" fill="#a5dfc3" opacity=".65"/>
-        <path d="M19 23h4v2h-4zM38 42h3v2h-3z" fill="#4da79a" opacity=".6"/>
-      </pattern>
-      <linearGradient id="courtShade" x2="0" y2="1"><stop stopColor="#e4fff0" stopOpacity=".16"/><stop offset=".5" stopColor="#173f39" stopOpacity="0"/><stop offset="1" stopColor="#246e74" stopOpacity=".12"/></linearGradient>
-    </defs>
-    <path d="M0 0h1200v600H0z" fill="url(#courtTiles)"/>
-    <path d="M0 0h1200v600H0z" fill="url(#courtShade)"/>
-    <g fill="none">
-      <path d="M15 15h1170v570H15z" stroke="#3c897f" strokeWidth="14"/>
-      <path d="M22 22h1156v556H22z" stroke="#ffe098" strokeWidth="3"/>
-      <path d="M600 23v554" stroke="#e6c97e" strokeWidth="4"/>
-      <path d="M600 230l54 70-54 70-54-70z" stroke="#ffe29a" strokeWidth="5"/>
-      <path d="M600 247l40 53-40 53-40-53z" stroke="#a8dbc0" strokeWidth="3"/>
-      <path d="M22 165h110q105 135 0 270H22M1178 165h-110q-105 135 0 270h110" stroke="#a1d3b7" strokeWidth="4"/>
-      <path d="M23 215h65v170H23M1177 215h-65v170h65" stroke="#e4c987" strokeWidth="3"/>
-    </g>
-    <g fill="#ffe09a">
-      <path d="M600 264l8 22 20 14-20 8-8 25-8-25-20-8 20-14z"/>
-      {[ [28,28],[1156,28],[28,556],[1156,556] ].map(([x,y],i) => <path key={i} d={`M${x} ${y}h16v4h-12v12h-4z`}/>)}
-    </g>
-  </svg>;
+  return <img className="court-art pixel-sprite" src={artUrl('court-stone')} alt="" aria-hidden="true" draggable="false"/>;
 }
 function positionStyle(p) {
   return { left: (p.x/FIELD_WIDTH*100) + '%', top: (p.y/FIELD_HEIGHT*100) + '%', '--actor-layer': Math.round(p.y/10)+2 };
