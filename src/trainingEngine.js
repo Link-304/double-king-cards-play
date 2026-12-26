@@ -1,5 +1,6 @@
 import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
-import { createBattleField, spawnPosition, validSummon, advanceField, canStrike } from './battleField.js';
+import { createBattleField, spawnPosition, validSummon, advanceField, canStrike,
+  strongestMinion, controlledMinion, aimedAt, dodgePosition } from './battleField.js';
 import {
   onHandExpanded, expandedCost, expandedCanPlay, expandedNeedsX, beginExpanded,
   expandedChoose, expandedNext, tickExpanded, stageExpanded, attackExpanded,
@@ -308,6 +309,43 @@ export function simulateDeath(state, uid) {
   log(g, '模拟「' + C[unit.id].name + '」死亡。', 'warning');
   return g;
 }
+function strikeUnit(g, unit) {
+  if (unit.id === 'taboo3') attackExpanded(g,unit,helpers());
+  hit(g, unit.atk ?? C[unit.id].atk, C[unit.id].name);
+  if (C[unit.id].faction && unit.id !== 'taboo3') attackExpanded(g,unit,helpers());
+}
+export function toggleSync(state) {
+  if (state.status !== 'playing' || state.pending) return state;
+  const current = controlledMinion(state), target = current ? null : strongestMinion(state);
+  if (!current && !target) return state;
+  const g = structuredClone(state);
+  g.field.syncUid = target?.uid ?? null;
+  g.field.input = { x: 0, y: 0 }; g.field.destination = null;
+  g.field.manualAttackAt = g.time; g.field.dodgeAt = g.time;
+  g.field.action = null;
+  if (current) {
+    const unit = g.board.find(u => u.uid === current.uid);
+    if (unit.nextAttack != null) unit.nextAttack = g.time + ATTACK_INTERVAL;
+  } else if (target && !target.pos) {
+    g.board.find(u => u.uid === target.uid).pos = spawnPosition(g);
+  }
+  log(g, current ? '同步结束。' : '已同步「' + C[target.id].name + '」。', 'effect');
+  return g;
+}
+export function syncAction(state, action) {
+  if (state.status !== 'playing' || state.pending) return state;
+  const unit = controlledMinion(state);
+  if (!unit?.pos || !['attack','dodge'].includes(action)) return state;
+  const key = action === 'attack' ? 'manualAttackAt' : 'dodgeAt';
+  if (state.time < (state.field[key] ?? 0)) return state;
+  const g = structuredClone(state), u = controlledMinion(g);
+  const aim = g.field.aim || { x: 1, y: 0 }, from = { ...u.pos };
+  g.field[key] = g.time + (action === 'attack' ? ATTACK_INTERVAL : 2000);
+  if (action === 'dodge') u.pos = dodgePosition(u.pos, aim, g.field.opponent);
+  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,g.field.opponent)) strikeUnit(g,u);
+  g.field.action = { kind: action, uid: u.uid, from, aim: { ...aim }, until: g.time + 300 };
+  return g;
+}
 export function advanceTraining(state, ms) {
   if (state.status !== 'playing' || state.pending || ms <= 0) return state;
   const g = structuredClone(state);
@@ -329,11 +367,10 @@ export function advanceTraining(state, ms) {
     for (const unit of [...g.board]) {
       if (g.status !== 'playing') break;
       if (unit.nextAttack === next) {
+        if (unit.uid === controlledMinion(g)?.uid) { unit.nextAttack = next + ATTACK_INTERVAL; continue; }
         if (canStrike(g,unit)) {
           unit.nextAttack += ATTACK_INTERVAL;
-          if(unit.id==='taboo3') attackExpanded(g,unit,helpers());
-          hit(g, unit.atk ?? C[unit.id].atk, C[unit.id].name);
-          if(C[unit.id].faction && unit.id!=='taboo3') attackExpanded(g,unit,helpers());
+          strikeUnit(g,unit);
         } else unit.nextAttack = next + 50;
       }
     }

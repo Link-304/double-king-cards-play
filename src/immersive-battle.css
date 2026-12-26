@@ -43,6 +43,10 @@
   fill: #fff1b3; stroke: #25536b; stroke-width: 1.5px; pointer-events: none;
 }
 .dummy-actor .facing-marker { fill: #ffb46a; }
+.synced-actor .facing-marker { fill: #6ee9ff; stroke: #164761; }
+.synced-actor .actor-label { border-color: #62e2ff; color: #b4f6ff; }
+.synced-actor .actor-sprite { filter: drop-shadow(0 0 4px #65dcff); }
+.sync-effect { opacity: .8; pointer-events: none; }
 .immersive-game .battle-hud {
   position: static; display: contents;
 }

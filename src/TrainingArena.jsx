@@ -8,7 +8,7 @@ import { DirectionJoystick } from './DirectionJoystick.jsx';
 import { setFieldInput, setFieldCommand, validSummon } from './battleField.js';
 import {
   createTraining, beginTraining, playTraining, advanceTraining, chooseTraining,
-  cardCost, exciteOrder, simulateDeath, stopTraining, simulateEnemyAction, activateCard,
+  cardCost, exciteOrder, simulateDeath, stopTraining, simulateEnemyAction, activateCard, toggleSync, syncAction,
 } from './trainingEngine.js';
 
 function clock(ms) {
@@ -145,7 +145,12 @@ export function TrainingArena({ store, onCard }) {
     {ended && <div className="result-banner"><Crown size={23}/><strong>{game.result === 'win' ? '训练完成 · 木桩击败' : game.result === 'loss' ? '训练结束 · 疲劳或无牌可抽' : '训练已结束'}</strong><span>用时 {clock(game.time)} · 总伤害 {game.total.toLocaleString()}</span></div>}
     <div className="game-layout">
       <div className="battle-main">
-        <Battlefield game={game} timeLabel={clock(game.nextStage-game.time)} placing={placing}
+        <Battlefield game={game} timeLabel={clock(game.nextStage-game.time)} placing={placing} paused={paused}
+          onSync={() => {
+            keys.current.clear(); stick.current = { x: 0, y: 0 }; setPlacing(null);
+            setGame(toggleSync);
+          }}
+          onSyncAction={action => setGame(g => syncAction(g,action))}
           onCancel={() => setPlacing(null)} onCommand={command => setGame(g => setFieldCommand(g,command))}
           onFieldClick={point => {
             if (placing && validSummon(game.field,point)) {

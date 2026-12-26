@@ -12,7 +12,37 @@ export function createBattleField() {
   return {
     hero: { x: 145, y: 300 }, opponent: { x: 1055, y: 300, stationary: false }, opponentDestination: null,
     input: { x: 0, y: 0 }, destination: null, command: 'attack',
+    syncUid: null, aim: { x: 1, y: 0 }, manualAttackAt: 0, dodgeAt: 0,
   };
+}
+export function strongestMinion(g) {
+  return g.board.filter(u => C[u.id]?.type === '随从').reduce((best, u) => {
+    if (!best) return u;
+    const a = C[u.id], b = C[best.id];
+    const power = (u.atk ?? a.atk ?? 0) + (u.hp ?? a.hp ?? 0);
+    const bestPower = (best.atk ?? b.atk ?? 0) + (best.hp ?? b.hp ?? 0);
+    if (a.cost !== b.cost) return a.cost > b.cost ? u : best;
+    if (!!a.ace !== !!b.ace) return a.ace ? u : best;
+    return power > bestPower ? u : best;
+  }, null);
+}
+export function controlledMinion(g) {
+  return g.field.syncUid ? g.board.find(u => u.uid === g.field.syncUid && C[u.id]?.type === '随从') : null;
+}
+export function dodgePosition(pos, aim, opponent) {
+  const n = Math.hypot(aim.x, aim.y);
+  if (!n) return pos;
+  let p = { ...pos };
+  for (let i=0; i<9; i++) {
+    const next = bounded({ x: p.x + aim.x/n*10, y: p.y + aim.y/n*10 });
+    if (distance(next,opponent) < 43) break;
+    p = next;
+  }
+  return p;
+}
+export function aimedAt(pos, aim, target) {
+  const d = distance(pos,target), n = Math.hypot(aim.x,aim.y);
+  return !!n && d <= ATTACK_RANGE && (d === 0 || ((target.x-pos.x)*aim.x+(target.y-pos.y)*aim.y)/(d*n) >= Math.SQRT1_2);
 }
 export function validSummon(field, p) {
   return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) &&
@@ -42,6 +72,8 @@ export function advanceField(g, ms, random = Math.random) {
   if (ms <= 0) return;
   const f = g.field;
   const dt = ms/1000;
+  const controlled = controlledMinion(g);
+  if (!controlled) f.syncUid = null;
   if (!f.opponent.stationary) {
     if (!f.opponentDestination || distance(f.opponent,f.opponentDestination) < 1) {
       f.opponentDestination = { x: 25 + random()*(FIELD_WIDTH-50), y: 25 + random()*(FIELD_HEIGHT-50) };
@@ -50,15 +82,22 @@ export function advanceField(g, ms, random = Math.random) {
     f.opponent.x = p.x; f.opponent.y = p.y;
   }
   const length = Math.hypot(f.input.x,f.input.y);
-  if (length) {
+  if (controlled) {
+    if (length) {
+      controlled.pos ||= spawnPosition(g);
+      controlled.pos = keepOutside(bounded({x:controlled.pos.x+f.input.x/length*210*dt,
+        y:controlled.pos.y+f.input.y/length*210*dt}), f.opponent, 43);
+    }
+  } else if (length) {
     f.destination = null;
     f.hero = bounded({ x: f.hero.x + f.input.x/length*210*dt, y: f.hero.y + f.input.y/length*210*dt });
   } else if (f.destination) {
     f.hero = moveToward(f.hero,f.destination,210*dt);
     if (distance(f.hero,f.destination) < 1) f.destination = null;
   }
-  f.hero = keepOutside(f.hero,f.opponent,55);
+  if (!controlled) f.hero = keepOutside(f.hero,f.opponent,55);
   g.board.forEach((u,i) => {
+    if (u.uid === controlled?.uid) return;
     if (!u.pos) u.pos = spawnPosition(g);
     if (C[u.id].type==='武器') {u.pos={x:f.hero.x,y:f.hero.y}; return;}
     if (C[u.id].type!=='随从') return;
@@ -82,6 +121,8 @@ export function setFieldInput(state, x, y, destination = null) {
   if (!state || state.status !== 'playing' || (state.pending && (x || y || destination))) return state;
   const g = structuredClone(state);
   g.field.input = { x, y };
+  const n = Math.hypot(x,y);
+  if (n) g.field.aim = { x: x/n, y: y/n };
   g.field.destination = destination ? bounded(destination) : null;
   return g;
 }

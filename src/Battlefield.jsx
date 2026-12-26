@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
-import { createBattleField, validSummon, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
+import { createBattleField, validSummon, controlledMinion, strongestMinion, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
 import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.jsx';
 import { clientToField } from './fieldViewport.js';
 import { facingFromDelta } from './actorFacing.js';
@@ -29,10 +29,16 @@ function FieldActor({ pos, initialFacing = 0, className, label, children }) {
     </svg>
   </div>;
 }
-export function Battlefield({ game, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onCard }) {
+export function Battlefield({ game, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onSync, onSyncAction, paused = false }) {
   const [pointer, setPointer] = useState(null);
   const field = game?.field || createBattleField();
   const ended = game?.status === 'ended';
+  const controlled = game && controlledMinion(game);
+  const canSync = game && strongestMinion(game);
+  const action = field.action && game?.time < field.action.until ? field.action : null;
+  const attackWait = Math.max(0, (field.manualAttackAt || 0) - (game?.time || 0));
+  const dodgeWait = Math.max(0, (field.dodgeAt || 0) - (game?.time || 0));
+  const inactive = !game || ended || paused || !!game.pending;
   const toPoint = e => {
     const r = e.currentTarget.getBoundingClientRect();
     return clientToField(r, e.clientX, e.clientY);
@@ -55,23 +61,33 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
         if (placing && e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
       }} onContextMenu={e => { e.preventDefault(); onCancel?.(); }}>
       <Court/>
+      {action && controlled?.pos && <svg className="summon-guide sync-effect" viewBox="0 0 1200 600" aria-hidden="true">
+        {action.kind === 'dodge'
+          ? <line x1={action.from.x} y1={action.from.y} x2={controlled.pos.x} y2={controlled.pos.y} stroke="#a6edff" strokeWidth="12" strokeDasharray="12 8"/>
+          : <path d={`M${controlled.pos.x} ${controlled.pos.y} l${action.aim.x*72} ${action.aim.y*72}`} stroke="#ffe49a" strokeWidth="9"/>}
+      </svg>}
       {placing && <svg className="summon-guide" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
         <circle cx={field.hero.x} cy={field.hero.y} r={SUMMON_RANGE} fill="#d8eaa51c" stroke="#e5d08c" strokeWidth="3" strokeDasharray="10 8"/>
         {pointer && <circle cx={pointer.x} cy={pointer.y} r="22" fill={valid ? '#8be5af66' : '#e0776666'} stroke={valid ? '#a2e7b1' : '#ed9279'} strokeWidth="3"/>}
       </svg>}
       <FieldActor className="hero-actor" pos={field.hero} label="己方">{facing => <HeroSprite facing={facing}/>}</FieldActor>
       <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label="木桩"><DummyArt/></FieldActor>
-      {game?.board.map(u => <FieldActor className="dragon-actor" key={u.uid} pos={u.pos || field.hero} label={C[u.id].name}>
+      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name}>
         {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
       </FieldActor>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div></div>
     <div className="battle-controls">
-      {placing ? <><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></> :
-        <span className="field-hint">{game ? '方向轮盘 / WASD / 方向键移动' : '战场预览'}</span>}
+      {placing && <><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></>}
       <div className="command-buttons">
-        <button className={field.command === 'attack' ? 'active' : ''} disabled={!game || ended} onClick={() => onCommand?.('attack')}><Swords size={16}/>攻击</button>
-        <button className={field.command === 'defend' ? 'active' : ''} disabled={!game || ended} onClick={() => onCommand?.('defend')}><Shield size={16}/>防御</button>
+        <button className={controlled ? 'active' : ''} disabled={inactive || !canSync} onClick={onSync}>{controlled ? '退出同步' : '同步'}</button>
+        {controlled ? <>
+          <button disabled={inactive || !!attackWait} onClick={() => onSyncAction?.('attack')}><Swords size={16}/>攻击{attackWait > 0 && ` ${Math.ceil(attackWait/1000)}秒`}</button>
+          <button disabled={inactive || !!dodgeWait} onClick={() => onSyncAction?.('dodge')}><Shield size={16}/>闪避{dodgeWait > 0 && ` ${Math.ceil(dodgeWait/1000)}秒`}</button>
+        </> : <>
+          <button className={field.command === 'attack' ? 'active' : ''} disabled={inactive} onClick={() => onCommand?.('attack')}><Swords size={16}/>攻击</button>
+          <button className={field.command === 'defend' ? 'active' : ''} disabled={inactive} onClick={() => onCommand?.('defend')}><Shield size={16}/>防御</button>
+        </>}
       </div>
     </div>
   </div>;
