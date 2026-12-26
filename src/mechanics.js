@@ -2,8 +2,9 @@ import { CARD_BY_ID as C } from './cards.js';
 
 export const progress = g => g.progress ||= {
   dao:0, nextDao:0, master:0, departed:0, revived:0, triggers:0, crew:0,
-  commands:0, babies:0, snow:0,
+  babies:0, snow:0,
 };
+export const isSite = u => C[u?.id]?.type === '阵地';
 export const minion = c => C[c.id].type === '随从';
 export const dream = c => minion(c) && C[c.id].tribe.includes('幻龙');
 export const crew = c => minion(c) && C[c.id].tribe === '卡律布狄斯之腹';
@@ -44,7 +45,7 @@ export function trackMotion(u,from,to,time,lock) {
 export function buff(g,u,a,h=a) {
   if (!u) return;
   const d=C[u.id];
-  if (a) u.atk=Math.max(0,(u.atk??d.atk??0)+a);
+  if (a && !isSite(u)) u.atk=Math.max(0,(u.atk??d.atk??0)+a);
   if (h) {
     u.maxHp=(u.maxHp??d.hp)+h;
     u.hp=(u.hp??d.hp)+h;

@@ -1,3 +1,4 @@
+import { MouseArt } from './MouseArt.jsx';
 import React from 'react';
 export { ModernHero as HeroSprite } from './ModernHero.jsx';
 
@@ -32,7 +33,8 @@ export function CardArt({ card }) {
 }
 
 // Layered, integer-grid illustrations keep the new factions crisp at card and field sizes.
-export function FactionArt({ card }) {
+export function FactionArt({ card, field=false }) {
+  if (card.pool==='mouse') return <MouseArt id={card.id} field={field}/>;
   const palette = card.pool === 'cloud' ? ['#122f42','#125465','#27948b','#51d3ab','#cbffdb','#ffffee']
     : card.pool === 'sea' ? ['#121b42','#163570','#185d90','#32b4d7','#abeffa','#fff4ce']
     : card.pool === 'dream' ? ['#301d57','#644097','#b069bb','#ec97bb','#ffd99c','#fffff2']

@@ -1,13 +1,14 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight, Crown, Droplet, Hammer, Heart, Search, Shield, Sparkles, Sun,
-  Sword, X, Anchor, Cloud, Feather,
+  Sword, X, Anchor, Cloud, Feather, Swords,
 } from 'lucide-react';
 import { CardArt } from './art.jsx';
 import { CARDS, TYPES } from './cards.js';
 import './card-collection.css';
 
 const factions = {
+  '鼠族骑士': { tone:'mouse', Icon:Swords },
   '青云': { tone:'qing', Icon:Cloud },
   '幻想中的龙': { tone:'dream', Icon:Feather },
   '出斑斓海': { tone:'sea', Icon:Anchor },
@@ -96,6 +97,8 @@ export function CardModal({ card, close }) {
         <h2>{card.name}</h2>
         <Stats card={card}/>
         <Effect text={card.text}/>
+        {(card.pool==='mouse' || card.id==='dream176') && <p className="collection-note">打出下一张鼠族骑士牌时，按获得顺序触发全部待命传令。重复的传令分别结算。</p>}
+        {card.type==='阵地' && <p className="collection-note">阵地固定在部署点，无法移动或获得攻击力。</p>}
         {card.generated && <p className="collection-note">此卡也可通过其他卡牌效果获得。</p>}
       </div>
     </div>

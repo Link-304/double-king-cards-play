@@ -1,3 +1,4 @@
+import { mouseCards, mouseDeck } from './mouseCards.js';
 import { thirdSet, cloudDeck } from './thirdSet.js';
 import expandedCards from './expandedCards.json' with { type: 'json' };
 
@@ -28,7 +29,7 @@ export const CARDS = [
   spell('dance', '龙之舞', 3, '从牌库各抽 1 张龙语魔法和龙随从。如果自己场上存在龙随从，再获得那张随从的 1 张原始复制。', true, { generated: true, art: 'wave', color: 'violet' }),
   dragon('cloud', '云中翔龙', 3, 200, 300, '入场时：选择自己手卡的 1 只龙随从，获取 1 张原始复制；如果自己场上存在其他龙，那张复制花费 -1。', 'teal'),
   dragon('kalecgos', '碧蓝王子•卡雷苟斯', 4, 200, 400, '在场时：如果自己场上存在其他龙随从，自己每个费用阶段使用的第 1 只龙随从花费 -2。', 'violet'),
-  ...expandedCards, ...thirdSet,
+  ...expandedCards, ...thirdSet, ...mouseCards,
   { id: 'prayerFaith', name: '信众', type: '随从', tribe: '祷告', faction: '虔诚祷告',
     cost: 0, atk: 0, hp: 100, generated: true, color: 'violet', text: '〔主战者守护〕' },
 ];
@@ -51,7 +52,7 @@ export const BUILTIN_DECKS = [
     ...['轻盈祷文','圣祷图章','奉礼执事','福生祷文'].flatMap(n => copies(n)),
     ...copies('堤首神父',2), ...copies('圣经祷文'),
   ] },
-  cloudDeck,
+  cloudDeck, mouseDeck,
 ];
 function cloudRestriction(ids) {
   return ids.includes('cloud16') && ids.some(id => CARD_BY_ID[id]?.pool !== 'cloud')

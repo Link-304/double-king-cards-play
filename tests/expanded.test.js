@@ -15,7 +15,7 @@ function answer(g) {
   return g;
 }
 test('文档牌表及自由测试编队合法',()=>{
-  assert.equal(BUILTIN_DECKS.length,3);
+  assert.equal(BUILTIN_DECKS.length,4);
   for(const d of BUILTIN_DECKS) assert.equal(validateDeck(d.ids),'');
   assert.equal(validateTestDeck(['taboo5','taboo5','taboo0']),'');
   assert.ok(validateTestDeck(['taboo5','taboo5','taboo5']));

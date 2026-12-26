@@ -25,9 +25,11 @@ const nextStage=g=>{g.nextStage=g.time+50;return advanceTraining(g,50);};
 const find=(g,id)=>g.board.filter(u=>u.id===id);
 
 test('三个卡池只新增文档给出的青云编队，衍生卡不可构筑',()=>{
-  assert.deepEqual(BUILTIN_DECKS.map(d=>d.name),['碧蓝之龙誓约','虔诚祷告','青云']);
+  const thirdIds=new Set(thirdSet.map(c=>c.id));
+  const presets=BUILTIN_DECKS.filter(d=>d.ids.some(id=>thirdIds.has(id)));
+  assert.deepEqual(presets.map(d=>d.name),['青云']);
   assert.equal(validateDeck(cloudDeck.ids),'');
-  assert.equal(new Set(thirdSet.map(c=>c.id)).size,thirdSet.length);
+  assert.equal(thirdIds.size,thirdSet.length);
   assert.equal(cloudDeck.ids.includes('cloud26'),false);
   assert.match(validateTestDeck(['cloud16','dream66']),/全青云/);
   for (const c of thirdSet) assert.equal(!!validateTestDeck([c.id]),!!c.generated,c.name);

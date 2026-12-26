@@ -24,9 +24,6 @@ export function dreamEnter(g,H,u) {
       p.revived++;
       if (p.echo) damageRandom(g,H,200,'dream25');
     }
-    const orders=p.commands;
-    p.commands=0;
-    for(let i=0;i<orders;i++) damageAll(g,H,100,'dream176');
     for (const chess of active(g,'dream239')) if (chess!==u) {
       damageRandom(g,H,200,chess.id);
       H.removeUnit(g,chess);
@@ -118,7 +115,6 @@ export function dreamEffect(g,H,id,u,stage) {
     case 'dream157': if (p.lastHit) prompt(g,'误入幻想的龙人 · 选择攻击 +200 的随从',id,g.board.filter(minion)); break;
     case 'dream164': gold(g,u,1); break;
     case 'dream170': if (g.board.filter(minion).length>=5) buff(g,u,200); break;
-    case 'dream176': p.commands++; break;
     case 'dream182': {
       const list=[...g.deck], offer=[];
       while (offer.length<3 && list.length) offer.push(list.splice(Math.floor(H.random(g)*list.length),1)[0]);

@@ -1,5 +1,5 @@
 import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
-import { canPayWounds, crew, enemies, progress } from './mechanics.js';
+import { canPayWounds, crew, enemies, isSite, progress } from './mechanics.js';
 import { spendWounds, woundDamage } from './seaEffects.js';
 import { createBattleField, spawnPosition, validSummon, advanceField, canStrike, attackTarget,
   strongestMinion, controlledMinion, aimedAt, dodgePosition } from './battleField.js';
@@ -319,6 +319,8 @@ export function playTraining(state, uid, position = null, opts = {}) {
   else g.mana-=cost;
   if (g.progress && !(g.usedNames||=[]).includes(C[c.id].name)) g.usedNames.push(C[c.id].name);
   g.hand = g.hand.filter(x => x.uid !== uid);
+  delete c.freeStage;
+  if (c.id==='mouseCharge') c.delta=0;
   log(g, '使用「' + C[c.id].name + '」', 'effect');
   if (g.rival) {
     const def = C[c.id];
@@ -414,7 +416,7 @@ function removeUnit(g, unit, returnToDeck = false) {
   log(g, (g.duel ? '' : '模拟')+'「' + C[unit.id].name + '」死亡。', 'warning');
 }
 function strikeUnit(g, unit, target=attackTarget(g,unit)??g.dummy) {
-  if (!g.board.includes(unit) || unit.id==='dream276' || unit.id==='dream206' &&
+  if (isSite(unit) || !g.board.includes(unit) || unit.id==='dream276' || unit.id==='dream206' &&
       !g.board.some(c=>c!==unit && C[c.id].tribe.includes('崇岩'))) return;
   if (!unit.silenced && unit.id === 'taboo3') attackExpanded(g,unit,helpers());
   const dealt=hitUnit(g,target,unit.atk??C[unit.id].atk,C[unit.id].name,{attack:true,id:unit.id}) || 0;

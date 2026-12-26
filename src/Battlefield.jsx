@@ -104,11 +104,11 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
       <FieldActor className="hero-actor" pos={field.hero} initialFacing={field.hero.x>field.opponent.x ? 4 : 0} label={'己方'+woundLabel(game?.hero)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
       {game?.duel ? <FieldActor className="hero-actor rival" pos={field.opponent} initialFacing={field.hero.x>field.opponent.x ? 0 : 4} label={'对手'+woundLabel(game?.dummy)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
         : <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label={'木桩'+woundLabel(game?.dummy)}><DummyArt/></FieldActor>}
-      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name + woundLabel(u)}>
-        {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
+      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
+        {C[u.id].faction ? <FactionArt card={C[u.id]} field/> : <DragonSprite/>}
       </FieldActor>)}
-      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + woundLabel(u)}>
-        {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
+      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
+        {C[u.id].faction ? <FactionArt card={C[u.id]} field/> : <DragonSprite/>}
       </FieldActor>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div></div>

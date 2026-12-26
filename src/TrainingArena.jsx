@@ -22,6 +22,7 @@ function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = f
   const def = C[card.id];
   const cost = mulligan ? def.cost : cardCost(game, card);
   const daoThreshold = requiredDao(card.id);
+  const free = !mulligan && card.freeStage===game.stage && !cost;
   const blockedByDao = !mulligan && (game.progress?.dao || 0) < daoThreshold;
   const playable = game.status === 'playing' && !game.waiting && !game.pending && (cost <= game.mana || canPayWounds(game,card,cost)) &&
     (!(C[card.id].faction || game.ext) || expandedCanPlay(game,card)) &&
@@ -32,9 +33,9 @@ function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = f
         <CardArt card={def}/><span className="cost">{cost}</span>
         {def.ace && <span className="ace-tag"><Crown size={11}/>王牌</span>}
         {blockedByDao && <span className="playable-tag">需 {daoThreshold} 道</span>}
-        {!mulligan && playable && <span className="playable-tag">{selected ? <Check size={11}/> : '可用'}</span>}
+        {!mulligan && playable && <span className="playable-tag">{selected ? <Check size={11}/> : free ? '本阶段免费' : '可用'}</span>}
       </div>
-      <div className="hand-copy"><strong>{def.name}</strong><span>{def.type}{card.bonus ? ' · 伤害 +' + card.bonus : ''}{card.delta ? ' · 费用 ' + card.delta : ''}</span><p>{def.text}</p>
+      <div className="hand-copy"><strong>{def.name}</strong><span>{def.type}{free ? ' · 本阶段免费' : ''}{card.bonus ? ' · 伤害 +' + card.bonus : ''}{card.delta ? ' · 费用 ' + card.delta : ''}</span><p>{def.text}</p>
         {(card.onEnter || card.onUse) && <small>附加 {card.onEnter ? '入场复制' : ''} {card.onUse ? '使用复制' : ''}</small>}
         {mulligan && selected && <small>将替换</small>}
       </div>
@@ -205,7 +206,7 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
             </div>}
           </div>
           <div className="board-list">{game.board.map(u => <div className="board-unit" key={u.uid}>
-            <strong>{C[u.id].name}{woundLabel(u)}{u.spellImmune ? ' · 法术无效' : u.spellUntargetable ? ' · 法术失协' : ''}</strong><span>{u.atk ?? C[u.id].atk ?? 0} 攻 / {u.hp ?? C[u.id].hp ?? u.durability ?? (C[u.id].infinite ? '∞' : '—')} {C[u.id].type==='武器'?'耐久':'血'}</span>
+            <strong>{C[u.id].name}{woundLabel(u)}{u.spellImmune ? ' · 法术无效' : u.spellUntargetable ? ' · 法术失协' : ''}</strong><span>{C[u.id].type==='阵地' ? '固定阵地 · ' : (u.atk ?? C[u.id].atk ?? 0)+' 攻 / '}{u.hp ?? C[u.id].hp ?? u.durability ?? (C[u.id].infinite ? '∞' : '—')} {C[u.id].type==='武器'?'耐久':'血'}{u.barrier && ' · 屏障'}{u.speedBonus>0 && ' · 移速 +'+u.speedBonus+'%'}</span>
             <div><button className="small-button" onClick={() => onCard(C[u.id])}>详情</button>
               {activationCost(u) != null && <button className="small-button" disabled={ended || u.activatedAt===game.stage || game.mana < activationCost(u)} onClick={() => dispatch({type:'activate',uid:u.uid})}>{u.activatedAt===game.stage ? '已激发' : '激发 '+activationCost(u)}</button>}
               {!room && <button className="small-button" disabled={ended} onClick={() => setGame(g => simulateDeath(g,u.uid))}>模拟死亡</button>}</div>

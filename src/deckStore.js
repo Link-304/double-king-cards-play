@@ -27,22 +27,29 @@ export function restoreDeckStore(saved) {
   });
   return { decks, activeId: decks.some(d => d.id === saved.activeId) ? saved.activeId : (decks[0]?.id ?? null) };
 }
+const templateVersion = 4;
+export function migrateDeckStore(saved) {
+  const store = restoreDeckStore(saved);
+  if (!Array.isArray(saved?.decks)) return store;
+  // Only introduce templates released after this save. Deleted decks stay deleted.
+  for (const [version,id] of [[3,'builtin-cloud'],[4,'builtin-mouse']]) {
+    if ((saved.templateVersion ?? 0) >= version || store.decks.some(d=>d.id===id)) continue;
+    const deck=BUILTIN_DECKS.find(d=>d.id===id);
+    store.decks.push({...deck,ids:[...deck.ids]});
+    store.activeId ??= id;
+  }
+  return store;
+}
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem('dkc-decks-v1') || 'null');
-    const store = restoreDeckStore(saved);
-    if (saved && saved.templateVersion !== 3 && Array.isArray(saved.decks) &&
-        !store.decks.some(d => d.id === 'builtin-cloud')) {
-      store.decks.push(BUILTIN_DECKS.find(d => d.id === 'builtin-cloud'));
-      store.activeId ??= 'builtin-cloud';
-    }
-    return store;
+    return migrateDeckStore(saved);
   } catch { return initial(); }
 }
 export function useDeckStore() {
   const [store, setStore] = useState(load);
   useEffect(() => {
-    try { localStorage.setItem('dkc-decks-v1', JSON.stringify({...store,templateVersion:3})); } catch {}
+    try { localStorage.setItem('dkc-decks-v1', JSON.stringify({...store,templateVersion})); } catch {}
   }, [store]);
   const active = store.decks.find(d => d.id === store.activeId) || null;
   function activate(id) {

@@ -139,6 +139,6 @@ export function duelView(match,seat) {
     waiting:!g.pending && !!enemy.pending, choiceSeconds:choosing ? Math.ceil((15000-match.choiceMs)/1000) : 0,
     field:{ ...g.field, opponent:enemy.field.hero }, dummy:enemy.hero,
     enemyHandCount:enemy.hand.length, enemyDeckCount:enemy.deck.length,
-    enemyBoard:enemy.board.map(({uid,id,pos,hp,atk,durability,wounds,scar,silenced}) => ({uid,id,pos,hp,atk,durability,wounds,scar,silenced})),
+    enemyBoard:enemy.board.map(({uid,id,pos,hp,atk,durability,wounds,scar,silenced,barrier,speedBonus}) => ({uid,id,pos,hp,atk,durability,wounds,scar,silenced,barrier,speedBonus})),
   };
 }

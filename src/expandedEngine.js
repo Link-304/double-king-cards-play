@@ -1,5 +1,7 @@
 import { CARD_BY_ID as C } from './cards.js';
-import { active, activationCost, buff, cloud, crew, damageAll, damageRandom, dream, progress, requiredDao, revive, wound } from './mechanics.js';
+import { active, activationCost, buff, cloud, crew, damageAll, damageRandom, dream, isSite, progress, requiredDao, revive, wound } from './mechanics.js';
+import { knight, knightCard, mouseChoice, mouseEffect, mouseEnter, swordAttack,
+  consumeOrders, triggerOrder, copyOrder } from './mouseEffects.js';
 import { changeDao, cloudChoice, cloudEffect, usesDao } from './cloudEffects.js';
 import { dreamChoice, dreamEffect, dreamEnter, dreamLeave, dreamStage } from './dreamEffects.js';
 import { seaChoice, seaEffect, seaEnter, seaHand, seaLeave, seaStage } from './seaEffects.js';
@@ -12,6 +14,8 @@ export function entered(g,u,H) {
   if (!g.progress && !g.rival?.progress && !C[u.id].pool) return;
   const p=progress(g);
   if (cloud(u)) buff(g,u,100*Math.floor((p.thunder||0)/20)+(usesDao(u)?p.master:0));
+  mouseEnter(g,kit(H),u);
+  if (dream(u)) consumeOrders(g,kit(H),u,true);
   dreamEnter(g,kit(H),u);
   seaEnter(g,kit(H),u);
 }
@@ -28,6 +32,7 @@ export function departed(g,u,H,died=true) {
 }
 export function setAttack(g,u,H,target,dealt) {
   const K=kit(H);
+  if (u.id==='mouseSword') swordAttack(g,H,u);
   if (crew(u) && target!==g.hero) for(const v of active(g,'sea196')) wound(target);
   if (u.id==='dream232') { heal(g,dealt,H); revive(g,K,dream); }
   if (u.id==='dream256') { H.removeUnit(g,u); damageRandom(g,K,200,u.id); }
@@ -129,7 +134,7 @@ function deploy(g,id,H,source=null,position=null) {
     for(const old of [...g.board].filter(c=>C[c.id].type==='武器')) leaveExpanded(g,old,H);
     u.durability=u.durability ?? d.durability;
   }
-  u.hp=u.hp ?? d.hp; u.atk=u.atk ?? d.atk;
+  u.hp=u.hp ?? d.hp; u.atk=isSite(u) ? 0 : (u.atk ?? d.atk);
   if (d.hp!=null) {
     u.hp=(u.hp>0?u.hp:d.hp)+(u.extraHp||0);
     u.maxHp=u.hp;
@@ -173,7 +178,10 @@ export function leaveExpanded(g,u,H) {
   if(id==='lamp23') {gain(g,'lamp5',H); markRandom(g,g.hand.filter(c=>!witness(c)),1,H);}
   if(id==='lamp38' && !state(g).usedAce) returnDiscard(g,Infinity,H);
   if(id==='lamp40') H.hit(g,200*((state(g).inmiSpent-(u.inmiStart||0))+(state(g).eggs-(u.eggStart||0))),'暴裂的光芒');
-  if(id==='lamp44') for(const enemy of state(g).enemyBoard) { enemy.atk=(enemy.atk||0)+600; enemy.hp=(enemy.hp||0)+600; }
+  if(id==='lamp44') for(const enemy of state(g).enemyBoard) {
+    if (!isSite(enemy)) enemy.atk=(enemy.atk||0)+600;
+    enemy.hp=(enemy.hp||0)+600;
+  }
   if(id==='prayer1') advancePrayers(g,2,H);
   if(id==='prayer34') for(const c of u.history||[]) enqueue(g,c.id,{resolve:H.instance(g,c.id),x:5});
   departed(g,u,H);
@@ -225,6 +233,7 @@ export function onHandExpanded(g,c,H,reason='gain') {
 export function expandedCost(g,c,cost) {
   const e=state(g);
   if(witness(c)) return C[c.id].cost;
+  if(c.freeStage===g.stage) return 0;
   if(c.id==='cloud111') cost-=Math.floor((c.daoProgress||0)/10);
   if(c.id==='dream123') cost-=Math.min(5,g.discard.filter(x=>C[x.id].tribe.includes('幻龙')).length);
   if(isPrayer(c) && e.prayerDiscount) cost-=e.prayerDiscount;
@@ -234,12 +243,14 @@ export function expandedCost(g,c,cost) {
 }
 export function expandedCanPlay(g,c) {
   const e=state(g);
+  if (c.id==='mouseAid' && !g.board.some(knight)) return false;
   if ((g.progress?.dao||0)<requiredDao(c.id)) return false;
   return !e.locked && c.id!=='taboo9' && (c.id!=='taboo2'||e.taboo>=6);
 }
 export function expandedNeedsX(c) { return isPrayer(c) && C[c.id].text.includes('〔祷告X〕'); }
 export function beginExpanded(g,c,H,opts={}) {
   const e=state(g);
+  if (knightCard(c)) consumeOrders(g,H,c);
   if(C[c.id].ace) e.usedAce=true;
   if (C[c.id].pool) progress(g);
   if (C[c.id].pool==='cloud' && g.initialDeck.includes('cloud16')) changeDao(g,H,1);
@@ -275,6 +286,8 @@ export function beginExpanded(g,c,H,opts={}) {
   } else if(spellLike(C[c.id])) {
     if(makeChoice(g,c,H)) return;
     enqueue(g,c.id,{resolve:c});
+  } else if (knightCard(c)) {
+    enqueue(g,c.id,{summon:c,position:opts.position});
   } else deploy(g,c.id,H,c,opts.position);
   flushExpanded(g,H);
 }
@@ -290,7 +303,8 @@ function resolve(g,id,H,x=5,ctx={}) {
   if(C[id]?.pool) {
     const u=getUnit(g,ctx.enter);
     if(ctx.enter && (!u || u.silenced)) return;
-    const handler={dream:dreamEffect,cloud:cloudEffect,sea:seaEffect}[C[id].pool];
+    if (id==='dream176') return mouseEffect(g,kit(H),id,u);
+    const handler={dream:dreamEffect,cloud:cloudEffect,sea:seaEffect,mouse:mouseEffect}[C[id].pool];
     return handler(g,kit(H),id,u,ctx.stage);
   }
   const e=state(g);
@@ -487,7 +501,9 @@ export function flushExpanded(g,H) {
   try {
     while(e.tasks.length && !g.pending && g.status==='playing' && n++<150) {
       const task=e.tasks.shift();
-      if(task.summon) deploy(g,task.id,H,typeof task.summon==='object'?task.summon:null);
+      if(task.order) triggerOrder(g,kit(H),task.order);
+      else if(task.copyOrder) copyOrder(g,H,task.copyOrder);
+      else if(task.summon) deploy(g,task.id,H,typeof task.summon==='object'?task.summon:null,task.position);
       else if(task.equip) deploy(g,task.id,H,task.equip);
       else if(task.freeCard) {
         const c=task.freeCard, d=C[c.id];
@@ -536,7 +552,8 @@ export function expandedChoose(g,value,H) {
   const e=state(g), card=all(g).find(c=>c.uid===value);
   switch(p.action) {
     case 'setChoice': {
-      const fn=p.effect.startsWith('cloud')?cloudChoice:p.effect.startsWith('sea')?seaChoice:dreamChoice;
+      const fn=p.effect.startsWith('mouse')?mouseChoice:p.effect.startsWith('cloud')?cloudChoice:
+        p.effect.startsWith('sea')?seaChoice:dreamChoice;
       fn(g,kit(H),p,value); break;
     }
     case 'skill': {

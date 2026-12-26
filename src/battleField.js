@@ -1,5 +1,5 @@
 import { CARD_BY_ID as C } from './cards.js';
-import { active, enemies, trackMotion, wounds, woundsLocked } from './mechanics.js';
+import { active, enemies, isSite, trackMotion, wounds, woundsLocked } from './mechanics.js';
 
 export const FIELD_WIDTH = 1120;
 export const FIELD_HEIGHT = 600;
@@ -90,7 +90,8 @@ export function advanceField(g, ms, random = Math.random) {
   const dt = ms/1000;
   const before = g.progress || g.rival?.progress || wounds(g.hero) || wounds(g.dummy)
     ? {hero:f.hero,opponent:{...f.opponent},units:g.board.map(u=>u.pos)} : null;
-  const speed=1+active(g,'dream100').length*0.2;
+  const aura=active(g,'dream100').length*0.2;
+  const speed=u=>1+aura+(u.speedBonus||0)/100;
   const controlled = controlledMinion(g);
   if (!controlled) f.syncUid = null;
   if (!f.opponent.stationary) {
@@ -104,8 +105,8 @@ export function advanceField(g, ms, random = Math.random) {
   if (controlled) {
     if (length) {
       controlled.pos ||= spawnPosition(g);
-      controlled.pos = keepOutside(bounded({x:controlled.pos.x+f.input.x/length*210*dt*speed,
-        y:controlled.pos.y+f.input.y/length*210*dt*speed}), f.opponent, 43);
+      controlled.pos = keepOutside(bounded({x:controlled.pos.x+f.input.x/length*210*dt*speed(controlled),
+        y:controlled.pos.y+f.input.y/length*210*dt*speed(controlled)}), f.opponent, 43);
     }
   } else if (length) {
     f.destination = null;
@@ -131,11 +132,11 @@ export function advanceField(g, ms, random = Math.random) {
       const focus = enemy===g.hero ? f.hero : enemy?.pos ?? f.opponent;
       const angle = (g.duel && f.hero.x > focus.x ? 0 : Math.PI) + (i % 8) * Math.PI/4;
       const target = bounded({ x: focus.x + Math.cos(angle)*60, y: focus.y + Math.sin(angle)*60 });
-      u.pos = keepOutside(moveToward(u.pos,target,155*dt*speed,1),f.opponent,43);
+      u.pos = keepOutside(moveToward(u.pos,target,155*dt*speed(u),1),f.opponent,43);
     } else {
       const angle = (i % 8) * Math.PI/4;
       const guard = bounded({ x: f.hero.x + Math.cos(angle)*65, y: f.hero.y + Math.sin(angle)*65 });
-      u.pos = moveToward(u.pos,guard,155*dt*speed,2);
+      u.pos = moveToward(u.pos,guard,155*dt*speed(u),2);
     }
   });
   if (before) {
@@ -172,6 +173,7 @@ export function attackTarget(g,unit) {
   return target;
 }
 export function canStrike(g, unit) {
+  if (isSite(unit)) return false;
   const other=attackTarget(g,unit);
   return !!unit.pos && distance(unit.pos,other===g.hero ? g.field.hero : other?.pos ?? g.field.opponent) <= ATTACK_RANGE &&
     ((unit.atk ?? C[unit.id].atk ?? 0) > 0 || unit.id==='taboo2') &&

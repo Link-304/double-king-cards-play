@@ -1,6 +1,6 @@
 import { CARD_BY_ID as C } from './cards.js';
 import { distance, FIELD_WIDTH, FIELD_HEIGHT } from './battleField.js';
-import { active, buff, crew, damage, drawMatch, fieldUnits, minion, pick,
+import { active, buff, crew, damage, drawMatch, fieldUnits, isSite, minion, pick,
   progress, prompt, revive, take, targets, totalWounds, wound, wounds, woundsLocked } from './mechanics.js';
 
 const officer = c => !!c.id && minion(c) && /亚哈|以实玛利/.test(C[c.id].name);
@@ -51,6 +51,7 @@ function pull(g,H,u,t,n,knock=false) {
   if (!point) return;
   const sign=u.pos.x>FIELD_WIDTH/2?-1:1;
   const move=dx=>{
+    if (isSite(t)) return;
     point.x=Math.max(25,Math.min(FIELD_WIDTH-25,u.pos.x+sign*dx));
     point.y=Math.max(25,Math.min(FIELD_HEIGHT-25,u.pos.y));
     if (t===g.dummy && g.rival) g.rival.field.hero={x:point.x,y:point.y};
