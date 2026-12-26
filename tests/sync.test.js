@@ -7,8 +7,8 @@ import { strongestMinion, setFieldInput } from '../src/battleField.js';
 function fixture() {
   const g = beginTraining(createTraining(TEMPLATE_DECK, 42));
   g.board = [
-    { uid:'a', id:'cloud', pos:{x:300,y:300}, nextAttack:1500 },
-    { uid:'b', id:'sindragosa', pos:{x:400,y:300}, nextAttack:1500 },
+    { uid:'a', id:'cloud', pos:{x:300,y:300} },
+    { uid:'b', id:'sindragosa', pos:{x:400,y:300} },
   ];
   g.field.opponent = { x:460, y:300, stationary:true };
   return g;
@@ -38,9 +38,15 @@ test('sync moves only the selected minion, attacks in aim direction and dodges w
   assert.ok(g.board.find(u=>u.uid==='b').pos.y < 300);
   g.board.find(u=>u.uid==='b').pos = {x:400,y:300};
   g = setFieldInput(g,1,0);
+  g=setFieldInput(g,0,0);
+  g.board=g.board.filter(u=>u.uid==='b');
   const total = g.total;
   g = syncAction(g,'attack');
-  assert.ok(g.total > total);
+  assert.equal(g.total,total);
+  g=advanceTraining(g,4999);
+  assert.equal(g.total,total);
+  g=advanceTraining(g,1);
+  assert.equal(g.total,total+200);
   assert.equal(syncAction(g,'attack'),g);
   const pos = {...g.board.find(u=>u.uid==='b').pos};
   g = syncAction(g,'dodge');

@@ -1,3 +1,4 @@
+import { attackPhase, canAttack } from './combat.js';
 import { woundLabel } from './mechanics.js';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Crown, GalleryHorizontalEnd, Layers3, Link2, Shield, Sparkles, Swords, Target, Timer, X, Zap } from 'lucide-react';
@@ -10,7 +11,15 @@ import { facingFromDelta } from './actorFacing.js';
 function positionStyle(p) {
   return { left: (p.x/FIELD_WIDTH*100) + '%', top: (p.y/FIELD_HEIGHT*100) + '%', '--actor-layer': Math.round(p.y/10)+2 };
 }
-function FieldActor({ pos, initialFacing = 0, className, label, children }) {
+function AttackTimer({unit,time}) {
+  const phase=attackPhase(unit,time);
+  if (!phase) return null;
+  const left=phase.until-time;
+  const fill=(phase.name==='蓄力'?1-left/phase.duration:left/phase.duration)*100;
+  return <span className={'attack-timer '+(phase.name==='蓄力'?'charging':'cooling')}
+    style={{'--fill':fill+'%'}}>{phase.name} {Math.ceil(left/1000)}s</span>;
+}
+function FieldActor({ pos, initialFacing = 0, className, label, unit, time, children }) {
   const previous = useRef(pos);
   const [facing, setFacing] = useState(initialFacing);
   const [moving, setMoving] = useState(false);
@@ -26,9 +35,10 @@ function FieldActor({ pos, initialFacing = 0, className, label, children }) {
     return () => window.clearTimeout(stop);
   }, [pos.x, pos.y, hero]);
   const flip = facing >= 3 && facing <= 5;
-  return <div className={`field-actor ${className}`} style={positionStyle(pos)}>
+  return <div className={`field-actor ${className} ${unit?.knockedUntil>time ? 'knocked' : ''}`} style={positionStyle(pos)}>
     <span className="actor-label">{label}</span>
     {hero ? children(facing, moving) : <span className={`actor-sprite ${flip ? 'mirrored' : ''}`}>{children}</span>}
+    <AttackTimer unit={unit} time={time}/>
     <i/><svg className="facing-marker" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: `translateX(-50%) rotate(${facing * 45}deg)` }}>
       <path d="M3 5 L17 10 L3 15 L7 10 Z"/>
     </svg>
@@ -64,7 +74,7 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
   const controlled = game && controlledMinion(game);
   const canSync = game && strongestMinion(game);
   const action = field.action && game?.time < field.action.until ? field.action : null;
-  const attackWait = Math.max(0, (field.manualAttackAt || 0) - (game?.time || 0));
+  const phase=attackPhase(controlled,game?.time);
   const dodgeWait = Math.max(0, (field.dodgeAt || 0) - (game?.time || 0));
   const inactive = !game || ended || paused || !!game.pending;
   const toPoint = e => {
@@ -101,13 +111,13 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
         <circle cx={field.hero.x} cy={field.hero.y} r={SUMMON_RANGE} fill="#58cbb622" stroke="#258074" strokeWidth="3" strokeDasharray="10 8"/>
         {pointer && <circle cx={pointer.x} cy={pointer.y} r="22" fill={valid ? '#8be5af66' : '#e0776666'} stroke={valid ? '#1a805b' : '#be4329'} strokeWidth="3"/>}
       </svg>}
-      <FieldActor className="hero-actor" pos={field.hero} initialFacing={field.hero.x>field.opponent.x ? 4 : 0} label={'己方'+woundLabel(game?.hero)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
-      {game?.duel ? <FieldActor className="hero-actor rival" pos={field.opponent} initialFacing={field.hero.x>field.opponent.x ? 0 : 4} label={'对手'+woundLabel(game?.dummy)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
-        : <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label={'木桩'+woundLabel(game?.dummy)}><DummyArt/></FieldActor>}
-      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
+      <FieldActor className="hero-actor" unit={game?.hero} time={game?.time} pos={field.hero} initialFacing={field.hero.x>field.opponent.x ? 4 : 0} label={'己方'+woundLabel(game?.hero)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
+      {game?.duel ? <FieldActor className="hero-actor rival" unit={game.dummy} time={game.time} pos={field.opponent} initialFacing={field.hero.x>field.opponent.x ? 0 : 4} label={'对手'+woundLabel(game?.dummy)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
+        : <FieldActor className="dummy-actor" unit={game?.dummy} time={game?.time} pos={field.opponent} initialFacing={4} label={'木桩'+woundLabel(game?.dummy)}><DummyArt/></FieldActor>}
+      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} unit={u} time={game.time} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
         {C[u.id].faction ? <FactionArt card={C[u.id]} field/> : <DragonSprite/>}
       </FieldActor>)}
-      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
+      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} unit={u} time={game.time} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
         {C[u.id].faction ? <FactionArt card={C[u.id]} field/> : <DragonSprite/>}
       </FieldActor>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
@@ -119,7 +129,9 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
       <div className="command-buttons">
         <button className={controlled ? 'active' : ''} aria-pressed={!!controlled} disabled={inactive || !canSync} onClick={onSync}><Link2 size={16}/>{controlled ? '退出同步' : '同步'}</button>
         {controlled ? <>
-          <button disabled={inactive || !!attackWait} onClick={() => onSyncAction?.('attack')}><Swords size={16}/>攻击{attackWait > 0 && ` ${Math.ceil(attackWait/1000)}秒`}</button>
+          <button disabled={inactive || !!phase || !canAttack(game,controlled)} onClick={() => onSyncAction?.('attack')} title="蓄力 5 秒后判定，随后冷却 5 秒">
+            <Swords size={16}/>{phase ? phase.name+' '+Math.ceil((phase.until-game.time)/1000)+'秒' : '攻击'}
+          </button>
           <button disabled={inactive || !!dodgeWait} onClick={() => onSyncAction?.('dodge')}><Shield size={16}/>闪避{dodgeWait > 0 && ` ${Math.ceil(dodgeWait/1000)}秒`}</button>
         </> : <>
           <button className={field.command === 'attack' ? 'active' : ''} aria-pressed={field.command === 'attack'} disabled={inactive} onClick={() => onCommand?.('attack')}><Swords size={16}/>攻击</button>

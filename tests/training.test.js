@@ -117,7 +117,7 @@ test('自动攻击、暂停选择及手动结束', () => {
   g = chooseTraining(g,g.pending.options[0].value);
   g = advanceTraining(g,1500);
   assert.equal(g.total,0);
-  g = advanceTraining(g,8000);
+  g = advanceTraining(g,10000);
   assert.ok(g.total >= 200);
   assert.equal(stopTraining(g).result,'stopped');
 });

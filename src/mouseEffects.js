@@ -36,7 +36,7 @@ function rush(g,H,source) {
   if (!u.atk || distance(u.pos,to)>ATTACK_RANGE) return;
   const guards=enemies(g).filter(c=>minion(c) && !c.silenced && C[c.id].text.includes('主战者守护'));
   const guard=guards.find(c=>c.pos && distance(u.pos,c.pos)<=ATTACK_RANGE);
-  if (!guards.length || guard) H.strikeUnit(g,u,guard||g.dummy);
+  if (!guards.length || guard) H.startAttack(g,u,guard||g.dummy);
   else H.log(g,'主战者守护阻止了本次攻击。');
 }
 export function mouseEnter(g,H,u) {

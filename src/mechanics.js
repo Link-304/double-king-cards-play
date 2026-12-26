@@ -50,7 +50,6 @@ export function buff(g,u,a,h=a) {
     u.maxHp=(u.maxHp??d.hp)+h;
     u.hp=(u.hp??d.hp)+h;
   }
-  if (u.atk>0 && u.nextAttack==null && u.id!=='dream276' && minion(u)) u.nextAttack=g.time+1500;
 }
 export function drawMatch(g,H,test) {
   const c=g.deck.find(test);

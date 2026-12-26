@@ -13,7 +13,7 @@ export function createBattleField() {
   return {
     hero: { x: 145, y: 300 }, opponent: { x: FIELD_WIDTH-145, y: 300, stationary: false }, opponentDestination: null,
     input: { x: 0, y: 0 }, destination: null, command: 'attack',
-    syncUid: null, aim: { x: 1, y: 0 }, manualAttackAt: 0, dodgeAt: 0,
+    syncUid: null, aim: { x: 1, y: 0 }, dodgeAt: 0,
   };
 }
 export function strongestMinion(g) {

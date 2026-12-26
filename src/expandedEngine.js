@@ -1,5 +1,6 @@
 import { CARD_BY_ID as C } from './cards.js';
 import { active, activationCost, buff, cloud, crew, damageAll, damageRandom, dream, isSite, progress, requiredDao, revive, wound } from './mechanics.js';
+import { WEAPON_INTERVAL } from './combat.js';
 import { knight, knightCard, mouseChoice, mouseEffect, mouseEnter, swordAttack,
   consumeOrders, triggerOrder, copyOrder } from './mouseEffects.js';
 import { changeDao, cloudChoice, cloudEffect, usesDao } from './cloudEffects.js';
@@ -141,17 +142,19 @@ function deploy(g,id,H,source=null,position=null) {
     delete u.extraHp;
   }
   u.pos=spawnPosition(g,position);
-  u.nextAttack=((d.type==='随从' && u.atk>0 && !d.tribe.includes('司辰')) || (d.type==='武器' && (u.atk>0 || id==='taboo2'))) ? g.time+1500 : null;
+  delete u.windup;
+  delete u.cooldownUntil;
+  u.nextAttack=d.type==='武器' && (u.atk>0 || id==='taboo2') ? g.time+WEAPON_INTERVAL : null;
   g.board.push(u);
   if(id==='lamp13') {u.atk=0; u.nextAttack=null;}
   if(id==='lamp32') for(const v of g.board) mark(v,g,H);
   if(id==='lamp40') {u.inmiStart=state(g).inmiSpent; u.eggStart=state(g).eggs;}
   if(id==='lamp50') u.enteredAt=g.time;
   if(id==='prayer35') for(const v of g.board.filter(v=>isPrayer(v)&&C[v.id].type==='随从'&&!witness(v))) {
-    v.atk=v.hp; if(v.atk>0 && v.nextAttack==null) v.nextAttack=g.time+1500;
+    v.atk=v.hp;
   }
   if(d.type==='随从' && isPrayer(u) && named(g,'prayer35').length && !witness(u)) {
-    u.atk=u.hp; if(u.atk>0) u.nextAttack=g.time+1500;
+    u.atk=u.hp;
   }
   if(id==='prayer23') for(const p of state(g).delayed) p.returnHand=true;
   if(id==='lamp5') { state(g).eggs++; if(named(g,'lamp42').length && !u.extraEgg) { const copy=H.instance(g,id,{extraEgg:true}); enqueue(g,id,{summon:copy}); } }

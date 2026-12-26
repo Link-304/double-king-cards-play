@@ -43,12 +43,13 @@ export function BattleProgress({game}) {
   }
   const enemy = [game.dummy, ...(game.enemyBoard || [])].reduce((n,u)=>n+wounds(u),0);
   const own = [game.hero, ...game.board].reduce((n,u)=>n+wounds(u),0);
+  if (p.ahab!=null) row('亚哈 · 召鲸',p.ahab,5);
   if (pools.has('sea') || enemy || own || p.crew) {
     row('敌方裂伤', enemy);
     if (own) row('己方裂伤', own);
     row('裂伤触发', p.triggers || 0);
     if (p.coat != null) row('被撕裂的创痕', p.coat, 4);
-    if (p.whale != null) row('苍白嘶鸣', p.whale, 5);
+    if (p.whale != null) row('海族 · 召鲸', p.whale, 5);
     if (p.payStage === game.stage) row('裂伤代费', '可用');
   }
   if (ext?.quest) row('证影 · 阶段 ' + ext.quest, ext.questProgress, ext.quest === 3 ? 5 : 4);

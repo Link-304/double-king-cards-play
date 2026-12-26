@@ -154,8 +154,10 @@ test('移动触发裂伤、手牌响应，低层攻击不减层，停止二十�
   assert.equal(g.dummy.wounds,3);
   g.field.opponent.x=g.board[0].pos.x+50;
   g.field.opponent.y=g.board[0].pos.y;
-  g.board[0].nextAttack=g.time+50;
-  g=advanceTraining(g,50);
+  g.field.command='attack';
+  const prior=g.total;
+  g=advanceTraining(g,5000);
+  assert.ok(g.total>prior);
   assert.equal(g.dummy.wounds,3);
 });
 test('船长手牌响应、四次创痕、五次白鲸与中立目标优先级',()=>{

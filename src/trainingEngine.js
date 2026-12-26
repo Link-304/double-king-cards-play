@@ -1,8 +1,9 @@
 import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
 import { canPayWounds, crew, enemies, isSite, progress } from './mechanics.js';
+import { canAttack, knockback, finishAttack, startAttack, WEAPON_INTERVAL } from './combat.js';
 import { spendWounds, woundDamage } from './seaEffects.js';
 import { createBattleField, spawnPosition, validSummon, advanceField, canStrike, attackTarget,
-  strongestMinion, controlledMinion, aimedAt, dodgePosition } from './battleField.js';
+  strongestMinion, controlledMinion, dodgePosition } from './battleField.js';
 import {
   enqueue, beforeRefresh, entered, departed, setAttack, snowDeath, flushExpanded, onHandExpanded, expandedCost, expandedCanPlay, expandedNeedsX, beginExpanded,
   expandedChoose, expandedNext, tickExpanded, stageExpanded, attackExpanded,
@@ -10,11 +11,10 @@ import {
 } from './expandedEngine.js';
 
 const STAGE = 60000;
-const ATTACK_INTERVAL = 1500;
 const isDragon = c => !!c && C[c.id]?.type === '随从' && C[c.id]?.tribe === '龙';
 const isMagic = c => !!c && C[c.id]?.type === '法术' && C[c.id]?.tribe === '龙语魔法';
 const dragons = g => g.board.filter(isDragon);
-const helpers = () => ({ enqueue, random, shuffle, log, hit, hitUnit, strikeUnit, removeUnit, removeEnemy, draw, addHand, instance, discard, finish, playTraining });
+const helpers = () => ({ enqueue, random, shuffle, log, hit, hitUnit, startAttack, removeUnit, removeEnemy, draw, addHand, instance, discard, finish, playTraining });
 function handEntered(g,c,reason='gain') {
   if (C[c.id].faction || g.ext) onHandExpanded(g,c,helpers(),reason);
 }
@@ -134,7 +134,7 @@ function addHand(g, id, extra = {}) {
 }
 function prepend(g, tasks) { g.queue.unshift(...tasks); }
 function summon(g, id) {
-  const unit = instance(g, id, { nextAttack: C[id].atk ? g.time + ATTACK_INTERVAL : null, pos: spawnPosition(g) });
+  const unit = instance(g, id, { pos: spawnPosition(g) });
   g.board.push(unit);
   entered(g,unit,helpers());
   log(g, '召唤「' + C[id].name + '」');
@@ -268,6 +268,10 @@ export function beginTraining(state, replace = []) {
   g.hand.push(...g.deck.splice(0, returned.length));
   g.deck = shuffle(g, [...g.deck, ...returned]);
   g.status = 'playing';
+  if (g.initialDeck.includes('sea92')) {
+    progress(g).ahab=0;
+    log(g,'亚哈 · 第 5 次己方随从入场时召唤白鲸。','effect');
+  }
   if (g.initialDeck.includes('cloud16')) {
     progress(g).scene='mountain';
     if (g.rival) progress(g.rival).scene='mountain';
@@ -332,7 +336,8 @@ export function playTraining(state, uid, position = null, opts = {}) {
     beginExpanded(g,c,helpers(),{...opts,position});
   } else if (isDragon(c)) {
     g.dragonPlays++;
-    c.nextAttack = C[c.id].atk ? g.time + ATTACK_INTERVAL : null;
+    delete c.windup;
+    delete c.cooldownUntil;
     c.pos = spawnPosition(g,position);
     g.board.push(c); entered(g,c,helpers()); prepend(g, [{ kind: 'enter', unit: c }]);
   } else {
@@ -416,10 +421,10 @@ function removeUnit(g, unit, returnToDeck = false) {
   log(g, (g.duel ? '' : '模拟')+'「' + C[unit.id].name + '」死亡。', 'warning');
 }
 function strikeUnit(g, unit, target=attackTarget(g,unit)??g.dummy) {
-  if (isSite(unit) || !g.board.includes(unit) || unit.id==='dream276' || unit.id==='dream206' &&
-      !g.board.some(c=>c!==unit && C[c.id].tribe.includes('崇岩'))) return;
+  if (isSite(unit) || !g.board.includes(unit)) return;
   if (!unit.silenced && unit.id === 'taboo3') attackExpanded(g,unit,helpers());
   const dealt=hitUnit(g,target,unit.atk??C[unit.id].atk,C[unit.id].name,{attack:true,id:unit.id}) || 0;
+  knockback(g,unit,target);
   if (!unit.silenced && g.progress) setAttack(g,unit,helpers(),target,dealt);
   if (!unit.silenced && C[unit.id].faction && unit.id !== 'taboo3') attackExpanded(g,unit,helpers());
 }
@@ -430,13 +435,8 @@ export function toggleSync(state) {
   const g = structuredClone(state);
   g.field.syncUid = target?.uid ?? null;
   g.field.input = { x: 0, y: 0 }; g.field.destination = null;
-  if (!g.duel) { g.field.manualAttackAt = g.time; g.field.dodgeAt = g.time; }
-  else if (target) g.field.manualAttackAt = Math.max(g.field.manualAttackAt,target.nextAttack ?? 0);
   g.field.action = null;
-  if (current) {
-    const unit = g.board.find(u => u.uid === current.uid);
-    if (unit.nextAttack != null) unit.nextAttack = g.time + ATTACK_INTERVAL;
-  } else if (target && !target.pos) {
+  if (target && !target.pos) {
     g.board.find(u => u.uid === target.uid).pos = spawnPosition(g);
   }
   log(g, current ? '同步结束。' : '已同步「' + C[target.id].name + '」。', 'effect');
@@ -446,24 +446,36 @@ export function syncAction(state, action) {
   if (state.status !== 'playing' || state.pending) return state;
   const unit = controlledMinion(state);
   if (!unit?.pos || !['attack','dodge'].includes(action)) return state;
-  const key = action === 'attack' ? 'manualAttackAt' : 'dodgeAt';
-  if (state.time < (state.field[key] ?? 0)) return state;
+  if (action==='dodge' && state.time<state.field.dodgeAt) return state;
   const g = structuredClone(state), u = controlledMinion(g);
   const aim = g.field.aim || { x: 1, y: 0 }, from = { ...u.pos };
-  g.field[key] = g.time + (action === 'attack' ? ATTACK_INTERVAL : 2000);
-  if (action === 'dodge') u.pos = dodgePosition(u.pos, aim, g.field.opponent);
-  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,attackTarget(g,u)?.pos ?? g.field.opponent,C[u.id].cost)) strikeUnit(g,u);
+  if (action==='attack') {
+    return startAttack(g,u,attackTarget(g,u)??g.dummy,'manual') ? g : state;
+  }
+  g.field.dodgeAt=g.time+2000;
+  u.pos = dodgePosition(u.pos, aim, g.field.opponent);
   g.field.action = { kind: action, uid: u.uid, from, aim: { ...aim }, cost: C[u.id].cost, until: g.time + 300 };
   return g;
+}
+// The per-unit clock follows the follower through sync and command changes.
+function startReadyAttacks(g) {
+  for (const u of g.board) {
+    if (u.windup || u.cooldownUntil>g.time || u.uid===g.field.syncUid || !canAttack(g,u)) continue;
+    if (canStrike(g,u)) startAttack(g,u,attackTarget(g,u)??g.dummy,'auto');
+  }
 }
 export function advanceTraining(state, ms) {
   if (state.status !== 'playing' || state.pending || ms <= 0) return state;
   const g = structuredClone(state);
   const end = g.time + Math.min(ms, STAGE);
-  while (g.status === 'playing' && !g.pending) {
-    const times = [g.nextStage, g.time + 50, Math.max(g.time,expandedNext(g)), ...g.board.filter(c => c.nextAttack != null).map(c => c.nextAttack)];
-    const next = Math.min(...times);
-    if (next > end) { advanceField(g,end-g.time,() => random(g)); g.time = end; break; }
+  startReadyAttacks(g);
+  while (g.status === 'playing' && !g.pending && g.time < end) {
+    let next = Math.min(end,g.nextStage,g.time+50,Math.max(g.time,expandedNext(g)));
+    for (const u of g.board) {
+      const due=u.windup?.until ?? u.cooldownUntil;
+      if (due>g.time) next=Math.min(next,due);
+      if (C[u.id].type==='武器' && u.nextAttack!=null) next=Math.min(next,Math.max(g.time,u.nextAttack));
+    }
     advanceField(g,next-g.time,() => random(g));
     g.time = next;
     if (g.nextStage === next) {
@@ -478,14 +490,16 @@ export function advanceTraining(state, ms) {
     tickExpanded(g,helpers());
     for (const unit of [...g.board]) {
       if (g.status !== 'playing') break;
-      if (unit.nextAttack === next) {
-        if (unit.uid === controlledMinion(g)?.uid) { unit.nextAttack = next + ATTACK_INTERVAL; continue; }
+      if (!g.board.includes(unit)) continue;
+      if (unit.windup?.until<=next) finishAttack(g,unit,strikeUnit);
+      if (C[unit.id].type==='武器' && unit.nextAttack!=null && unit.nextAttack<=next) {
         if (canStrike(g,unit)) {
-          unit.nextAttack += ATTACK_INTERVAL;
+          unit.nextAttack = next+WEAPON_INTERVAL;
           strikeUnit(g,unit);
-        } else unit.nextAttack = next + 50;
+        } else unit.nextAttack = next+50;
       }
     }
+    if (g.status==='playing' && !g.pending) startReadyAttacks(g);
   }
   return g;
 }

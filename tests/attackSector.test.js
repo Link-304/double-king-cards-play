@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attackSector, aimedAt, sectorPath, setFieldInput } from '../src/battleField.js';
-import { createTraining, beginTraining, toggleSync, syncAction } from '../src/trainingEngine.js';
+import { createTraining, beginTraining, toggleSync, syncAction, advanceTraining } from '../src/trainingEngine.js';
 import { TEMPLATE_DECK } from '../src/cards.js';
 
 test('sector radius and angle grow with printed cost and cap at ten', () => {
@@ -28,5 +28,8 @@ test('synchronized strike uses the scaled sector in combat', () => {
   g.board=[{uid:'a',id:'sindragosa',pos:{x:400,y:300}}];
   g.field.opponent={x:560,y:300,stationary:true};
   g=toggleSync(g); g=setFieldInput(g,1,0);
-  assert.ok(syncAction(g,'attack').total > g.total);
+  g=setFieldInput(g,0,0);
+  g=syncAction(g,'attack');
+  assert.equal(g.total,0);
+  assert.equal(advanceTraining(g,5000).total,200);
 });

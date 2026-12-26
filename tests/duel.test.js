@@ -48,8 +48,15 @@ test('联机召唤验证落点，进攻随从造成实际伤害，双方胜负�
   assert.equal(duelAction(d,0,{type:'simulateDeath',uid:play.uid}),false);
   d.players[1].hero = {hp:150,armor:50};
   for(let i=0;i<115;i++) tickDuel(d,50);
-  assert.deepEqual(duelView(d,0).dummy,{hp:100,armor:0});
-  for(let i=0;i<33;i++) tickDuel(d,50);
+  assert.equal(duelView(d,0).dummy.hp,150);
+  const end=duelView(d,1).enemyBoard[0].windup.until;
+  while(d.players[0].time<end) tickDuel(d,50);
+  assert.equal(duelView(d,0).dummy.hp,100);
+  assert.equal(duelView(d,0).dummy.armor,0);
+  assert.ok(d.players[1].field.hero.x>975);
+  for(let i=0;i<199;i++) tickDuel(d,50);
+  assert.equal(d.players[0].total,100);
+  tickDuel(d,50);
   assert.equal(d.players[0].total,200);
   assert.equal(d.players[1].hero.hp,0);
   assert.deepEqual(d.players.map(g => g.result),['win','loss']);

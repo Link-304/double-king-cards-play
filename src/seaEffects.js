@@ -60,15 +60,32 @@ function pull(g,H,u,t,n,knock=false) {
   };
   move(48);
   if (n) damage(g,H,t,n,u.id);
-  else if (u.atk>0) H.strikeUnit(g,u,t);
+  else if (u.atk>0) H.startAttack(g,u,t);
   if (knock) move(205);
+}
+function summonWhale(g,H) {
+  const w=whale(g);
+  if (w) {
+    // Refreshing a whale cannot skip an attack already in progress or its cooldown.
+    w.hp=w.maxHp=w.atk=1000;
+    w.silenced=false;
+  } else if (!g.ext?.tasks.some(t=>t.id==='sea113' && t.summon)) {
+    H.enqueue(g,'sea113',{summon:true});
+  }
 }
 export function seaEnter(g,H,u) {
   if (!minion(u)) return;
   for(const ship of active(g.rival,'sea204')) wound(u);
   for(const ship of active(g,'sea204')) pull(g,H,u,pick(g,H,affected(g).filter(t=>!t.id || minion(t))),0);
-  if (!crew(u)) return;
+  if (C[u.id].neutral) return;
   const p=progress(g);
+  const firstWhale=p.ahab===4;
+  if (p.ahab!=null && p.ahab<5) p.ahab++;
+  if (firstWhale) {
+    H.log(g,'亚哈 · 己方随从入场 5 次，苍白嘶鸣。','effect');
+    summonWhale(g,H);
+  }
+  if (!crew(u)) return;
   p.crew++;
   if (u.id==='sea77') buff(g,u,p.triggers*100,0);
   if (p.coat!=null && ++p.coat===4) {
@@ -88,9 +105,7 @@ export function seaEnter(g,H,u) {
   }
   if (p.whale!=null && ++p.whale===5) {
     p.whale=0;
-    const w=whale(g);
-    if (w) { w.hp=w.maxHp=w.atk=1000; w.nextAttack=g.time+1500; w.silenced=false; }
-    else H.enqueue(g,'sea113',{summon:true});
+    if (!firstWhale) summonWhale(g,H);
   }
 }
 export function seaLeave(g,H,u,died) {

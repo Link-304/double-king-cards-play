@@ -41,6 +41,24 @@
 .hero-view, .actor-sprite { display: block; width: 100%; }
 .hero-view > img, .actor-sprite > img, .actor-sprite > svg { display: block; width: 100%; height: auto; }
 .hero-view.mirrored, .actor-sprite.mirrored { transform: scaleX(-1); }
+.field-actor .attack-timer {
+  --timer-color: #ffc051;
+  position: absolute; left: 50%; top: calc(100% + 13px); transform: translateX(-50%);
+  color: white; background: #142c43ed; border-radius: 5px; padding: 2px 5px 4px;
+  font: 650 clamp(9px, .75vw, 12px)/1.2 var(--sans, sans-serif);
+  font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;
+  box-shadow: 0 1px 3px #122b3b40;
+}
+.field-actor .attack-timer.cooling { --timer-color: #72e7e2; }
+.field-actor .attack-timer::after {
+  content: ''; position: absolute; bottom: 0; height: 3px; left: 0;
+  width: var(--fill); background: var(--timer-color);
+}
+.immersive-game .field-actor.knocked { transition: left .14s ease-out, top .14s ease-out; }
+.field-actor.knocked :is(.hero-view, .actor-sprite) { filter: drop-shadow(0 0 4px #ff952c); }
+@media (prefers-reduced-motion: reduce) {
+  .immersive-game .field-actor.knocked { transition: none; }
+}
 .field-actor .facing-marker {
   position: absolute; left: 50%; bottom: -14px; width: 17px; height: 17px;
   fill: #fff1b3; stroke: #25536b; stroke-width: 1.5px; pointer-events: none;
