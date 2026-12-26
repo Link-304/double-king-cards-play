@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Crown, Flag, Pause, Play, RotateCcw, Sparkles, Target, Timer, Zap } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
 import { expandedCanPlay } from './expandedEngine.js';
 import { CardArt } from './art.jsx';
 import { Battlefield, BattlePiles } from './Battlefield.jsx';
+import { DirectionJoystick } from './DirectionJoystick.jsx';
 import { setFieldInput, setFieldCommand, validSummon } from './battleField.js';
 import {
   createTraining, beginTraining, playTraining, advanceTraining, chooseTraining,
@@ -14,6 +15,7 @@ function clock(ms) {
   const seconds = Math.floor(ms / 1000);
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 }
+const directions = { w:[0,-1], ArrowUp:[0,-1], s:[0,1], ArrowDown:[0,1], a:[-1,0], ArrowLeft:[-1,0], d:[1,0], ArrowRight:[1,0] };
 function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = false }) {
   const def = C[card.id];
   const cost = mulligan ? def.cost : cardCost(game, card);
@@ -56,6 +58,16 @@ export function TrainingArena({ store, onCard }) {
   const [placing, setPlacing] = useState(null);
   const [handMode, setHandMode] = useState('compact');
   const keys = useRef(new Set());
+  const stick = useRef({ x: 0, y: 0 });
+  const updateMovement = useCallback(() => {
+    let { x, y } = stick.current;
+    keys.current.forEach(k => { const d = directions[k]; if (d) { x += d[0]; y += d[1]; } });
+    setGame(g => g && (g.field.input.x !== x || g.field.input.y !== y) ? setFieldInput(g,x,y) : g);
+  }, []);
+  const moveStick = useCallback((x,y) => {
+    stick.current = { x, y };
+    updateMovement();
+  }, [updateMovement]);
   useEffect(() => {
     if (paused || game?.status !== 'playing' || game.pending) return;
     const timer = window.setInterval(() => setGame(g => advanceTraining(g, 100 * speed)), 100);
@@ -69,14 +81,9 @@ export function TrainingArena({ store, onCard }) {
   useEffect(() => {
     if (game?.status !== 'playing' || game.pending || paused) {
       keys.current.clear();
+      stick.current = { x: 0, y: 0 };
       if (game?.field?.input.x || game?.field?.input.y) setGame(g => setFieldInput(g,0,0));
       return;
-    }
-    const directions = { w:[0,-1], ArrowUp:[0,-1], s:[0,1], ArrowDown:[0,1], a:[-1,0], ArrowLeft:[-1,0], d:[1,0], ArrowRight:[1,0] };
-    function update() {
-      let x=0,y=0;
-      keys.current.forEach(k => { const d=directions[k]; if (d) { x+=d[0]; y+=d[1]; } });
-      setGame(g => g ? setFieldInput(g,x,y) : g);
     }
     function down(e) {
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)) return;
@@ -84,16 +91,16 @@ export function TrainingArena({ store, onCard }) {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (!directions[key]) return;
       e.preventDefault();
-      if (!keys.current.has(key)) { keys.current.add(key); update(); }
+      if (!keys.current.has(key)) { keys.current.add(key); updateMovement(); }
     }
     function up(e) {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (keys.current.delete(key)) update();
+      if (keys.current.delete(key)) updateMovement();
     }
-    function blur() { keys.current.clear(); setGame(g => g ? setFieldInput(g,0,0) : g); }
+    function blur() { keys.current.clear(); stick.current = { x: 0, y: 0 }; updateMovement(); }
     window.addEventListener('keydown',down); window.addEventListener('keyup',up); window.addEventListener('blur',blur);
     return () => { window.removeEventListener('keydown',down); window.removeEventListener('keyup',up); window.removeEventListener('blur',blur); };
-  }, [game?.status, !!game?.pending, paused]);
+  }, [game?.status, !!game?.pending, paused, updateMovement]);
   function start() {
     if (!store.active) return;
     setGame(createTraining(store.active.ids,undefined,{sandbox:!!store.active.sandbox})); setSelected([]); setPaused(false); setPlacing(null);
@@ -141,10 +148,11 @@ export function TrainingArena({ store, onCard }) {
         <Battlefield game={game} timeLabel={clock(game.nextStage-game.time)} placing={placing}
           onCancel={() => setPlacing(null)} onCommand={command => setGame(g => setFieldCommand(g,command))}
           onFieldClick={point => {
-            if (placing) {
-              if (validSummon(game.field,point)) { setGame(g => playTraining(g,placing,point)); setPlacing(null); }
-            } else setGame(g => setFieldInput(g,0,0,point));
+            if (placing && validSummon(game.field,point)) {
+              setGame(g => playTraining(g,placing,point)); setPlacing(null);
+            }
           }}/>
+        <DirectionJoystick disabled={paused || ended || !!game.pending} onChange={moveStick}/>
         <BattlePiles game={game} onExcite={() => setGame(exciteOrder)}/>
         {(game.ext || game.board.length > 0) && <details className="panel battle-tools">
           <summary>训练工具 · 场上随从 {game.board.length}</summary>

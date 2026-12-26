@@ -34,7 +34,7 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
     <div className="court-surround"><div className={`court ${placing ? 'placing' : ''}`} onPointerMove={e => placing && setPointer(toPoint(e))}
       onPointerLeave={() => setPointer(null)} onPointerDown={e => {
         if (e.button === 2) { onCancel?.(); return; }
-        if (e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
+        if (placing && e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
       }} onContextMenu={e => { e.preventDefault(); onCancel?.(); }}>
       <Court/>
       {placing && <svg className="summon-guide" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
@@ -50,7 +50,7 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
     </div></div>
     <div className="battle-controls">
       {placing ? <><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></> :
-        <span className="field-hint">{game ? 'WASD / 方向键移动 · 点击地面移动' : '战场预览'}</span>}
+        <span className="field-hint">{game ? '方向轮盘 / WASD / 方向键移动' : '战场预览'}</span>}
       <div className="command-buttons">
         <button className={field.command === 'attack' ? 'active' : ''} disabled={!game || ended} onClick={() => onCommand?.('attack')}><Swords size={16}/>攻击</button>
         <button className={field.command === 'defend' ? 'active' : ''} disabled={!game || ended} onClick={() => onCommand?.('defend')}><Shield size={16}/>防御</button>
