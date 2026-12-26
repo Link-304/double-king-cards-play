@@ -13,6 +13,7 @@ import { TrainingArena } from './TrainingArena.jsx';
 import './styles.css';
 import './bright.css';
 import './pixel-polish.css';
+import './immersive-battle.css';
 
 const MENU_ITEMS = [
   { id: 'build', title: '构筑', en: 'DECK BUILDER', desc: '管理卡组与编队', icon: Layers3, tone: 'teal', no: '01' },

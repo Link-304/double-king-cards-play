@@ -21,7 +21,7 @@ function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = f
     (!(C[card.id].faction || game.ext) || expandedCanPlay(game,card)) &&
     (card.id !== 'vault' || game.hand.some(c => C[c.id].type === '随从'));
   return <div className={`hand-card ${selected ? 'marked' : ''} ${!mulligan && !playable ? 'unavailable' : ''}`}>
-    <button className="hand-main" disabled={!mulligan && !playable} onClick={() => mulligan ? onSelect(card.uid) : onPlay(card.uid)}>
+    <button className="hand-main" title={def.name + ' · ' + cost + ' 费'} disabled={!mulligan && !playable} onClick={() => mulligan ? onSelect(card.uid) : onPlay(card.uid)}>
       <div className="hand-image"><CardArt card={def}/><span className="cost">{cost}</span>{def.ace && <span className="ace-tag"><Crown size={11}/>王牌</span>}</div>
       <div className="hand-copy"><strong>{def.name}</strong><span>{def.type}{card.bonus ? ' · 伤害 +' + card.bonus : ''}{card.delta ? ' · 费用 ' + card.delta : ''}</span><p>{def.text}</p>
         {(card.onEnter || card.onUse) && <small>附加 {card.onEnter ? '入场复制' : ''} {card.onUse ? '使用复制' : ''}</small>}
@@ -54,6 +54,7 @@ export function TrainingArena({ store, onCard }) {
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [placing, setPlacing] = useState(null);
+  const [handMode, setHandMode] = useState('compact');
   const keys = useRef(new Set());
   useEffect(() => {
     if (paused || game?.status !== 'playing' || game.pending) return;
@@ -123,7 +124,7 @@ export function TrainingArena({ store, onCard }) {
   </div>;
   const ended = game.status === 'ended';
   const ranking = Object.entries(game.damage).sort((a,b) => b[1]-a[1]);
-  return <div className="training-game">
+  return <div className="training-game immersive-game">
     <div className="training-toolbar panel">
       <div><span className="eyebrow">训练控制</span><strong><Timer size={16}/>已用时 {clock(game.time)}</strong></div>
       <div className="toolbar-actions">
@@ -131,6 +132,7 @@ export function TrainingArena({ store, onCard }) {
           <button className="small-button" onClick={() => setPaused(p => !p)}>{paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? '继续' : '暂停'}</button></>}
         <button className="small-button" onClick={() => setGame(null)}><RotateCcw size={16}/>重开</button>
         {!ended && <button className="small-button" onClick={() => setGame(stopTraining)}><Flag size={16}/>结束</button>}
+        <a className="small-button" href="#/home">大厅</a>
       </div>
     </div>
     {ended && <div className="result-banner"><Crown size={23}/><strong>{game.result === 'win' ? '训练完成 · 木桩击败' : game.result === 'loss' ? '训练结束 · 疲劳或无牌可抽' : '训练已结束'}</strong><span>用时 {clock(game.time)} · 总伤害 {game.total.toLocaleString()}</span></div>}
@@ -161,8 +163,11 @@ export function TrainingArena({ store, onCard }) {
           </div>)}</div>
         </details>}
       </div>
-      <aside className="panel panel-body battle-hand-panel">
-          <div className="subheading"><h2>手牌 · {game.hand.length}</h2><span className="pill">费用 {game.mana}</span></div>
+      <aside className={`panel battle-hand-panel hand-${handMode}`}>
+          <div className="hand-heading"><strong>手牌 · {game.hand.length}</strong>
+            <button onClick={() => setHandMode(m => m === 'expanded' ? 'compact' : 'expanded')} aria-expanded={handMode === 'expanded'}>{handMode === 'expanded' ? '收起详情' : '展开详情'}</button>
+            <button onClick={() => setHandMode(m => m === 'hidden' ? 'compact' : 'hidden')}>{handMode === 'hidden' ? '显示手牌' : '隐藏'}</button>
+          </div>
           <p className="hand-instruction">{placing ? '在战场范围内点击部署' : '点击卡牌使用'}</p>
           <div className="hand-row">{game.hand.map(c => <HandCard key={c.uid} game={game} card={c} onCard={onCard} selected={placing === c.uid} onPlay={uid => {
             if (['随从','阵地'].includes(C[c.id].type)) setPlacing(p => p === uid ? null : uid);

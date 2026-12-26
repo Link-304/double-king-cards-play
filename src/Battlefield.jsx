@@ -3,6 +3,7 @@ import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } f
 import { CARD_BY_ID as C } from './cards.js';
 import { createBattleField, validSummon, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
 import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.jsx';
+import { clientToField } from './fieldViewport.js';
 
 function Court() {
   return <img className="court-art pixel-sprite" src={artUrl('court-stone')} alt="" aria-hidden="true" draggable="false"/>;
@@ -16,11 +17,11 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
   const ended = game?.status === 'ended';
   const toPoint = e => {
     const r = e.currentTarget.getBoundingClientRect();
-    return { x: (e.clientX-r.left)/r.width*FIELD_WIDTH, y: (e.clientY-r.top)/r.height*FIELD_HEIGHT };
+    return clientToField(r, e.clientX, e.clientY);
   };
   const valid = pointer && validSummon(field,pointer);
   const lastHit = game?.logs.find(l => l.kind === 'damage');
-  return <div className="battlefield">
+  return <div className={`battlefield ${game ? 'battlefield-live' : ''}`}>
     <div className="battle-hud">
       <div className="fighter-hud"><span className="fighter-icon ally-icon"><Crown size={19}/></span><div><strong>己方主战者</strong>
         <div className="health-track"><i style={{width: ((game?.hero.hp ?? 2000)/2000*100)+'%'}}/></div>
@@ -30,10 +31,10 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
         <div className="health-track"><i style={{width: ((game?.dummy.hp ?? 6000)/6000*100)+'%'}}/></div>
         <small>{(game?.dummy.hp ?? 6000).toLocaleString()} / 6,000 · 护盾 {(game?.dummy.armor ?? 2000).toLocaleString()}</small></div><span className="fighter-icon enemy-icon"><Target size={19}/></span></div>
     </div>
-    <div className={`court ${placing ? 'placing' : ''}`} onPointerMove={e => placing && setPointer(toPoint(e))}
+    <div className="court-surround"><div className={`court ${placing ? 'placing' : ''}`} onPointerMove={e => placing && setPointer(toPoint(e))}
       onPointerLeave={() => setPointer(null)} onPointerDown={e => {
         if (e.button === 2) { onCancel?.(); return; }
-        if (e.button === 0 && !ended) onFieldClick?.(toPoint(e));
+        if (e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
       }} onContextMenu={e => { e.preventDefault(); onCancel?.(); }}>
       <Court/>
       {placing && <svg className="summon-guide" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
@@ -46,7 +47,7 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
         <span className="actor-label">{C[u.id].name}</span>{C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}<i/>
       </div>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
-    </div>
+    </div></div>
     <div className="battle-controls">
       {placing ? <><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></> :
         <span className="field-hint">{game ? 'WASD / 方向键移动 · 点击地面移动' : '战场预览'}</span>}
