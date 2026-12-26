@@ -124,6 +124,7 @@ export function duelView(match,seat) {
   const { status, result, time, stage, nextStage, mana, maxMana, dragonPlays, hero, hand, board,
     damage, total, orderUnlocked, orderUsedStage, orderArmed } = g;
   const ext = g.ext && {
+    quest:g.ext.quest, questProgress:g.ext.questProgress,
     taboo:g.ext.taboo, locked:g.ext.locked, nextFree:g.ext.nextFree,
     prayerDiscount:g.ext.prayerDiscount,
     delayed:g.ext.delayed.map(({card,x,due}) => ({card:{id:card.id,uid:card.uid},x,due})),
@@ -131,13 +132,13 @@ export function duelView(match,seat) {
   const choosing = !!(g.pending || enemy.pending);
   return {
     duel:true, status, result, reason:match.reason, time, stage, nextStage, mana, maxMana,
-    dragonPlays, hero, hand, board, damage, total, orderUnlocked, orderUsedStage, orderArmed, ext,
+    dragonPlays, hero, hand, board, damage, total, orderUnlocked, orderUsedStage, orderArmed, ext, progress:g.progress,
     deck:g.deck.map(c => c.id).sort().map(id => ({id})), discard:g.discard.map(c => ({id:c.id})),
     logs:g.logs.slice(0,35), ready:!!match.ready[seat], opponentReady:!!match.ready[1-seat],
-    pending:g.pending && {kind:g.pending.kind,options:g.pending.options},
+    pending:g.pending && {kind:g.pending.kind,title:g.pending.title,options:g.pending.options},
     waiting:!g.pending && !!enemy.pending, choiceSeconds:choosing ? Math.ceil((15000-match.choiceMs)/1000) : 0,
     field:{ ...g.field, opponent:enemy.field.hero }, dummy:enemy.hero,
     enemyHandCount:enemy.hand.length, enemyDeckCount:enemy.deck.length,
-    enemyBoard:enemy.board.map(({uid,id,pos,hp,atk,durability}) => ({uid,id,pos,hp,atk,durability})),
+    enemyBoard:enemy.board.map(({uid,id,pos,hp,atk,durability,wounds,scar,silenced}) => ({uid,id,pos,hp,atk,durability,wounds,scar,silenced})),
   };
 }

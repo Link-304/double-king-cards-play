@@ -1,3 +1,4 @@
+import { thirdSet, cloudDeck } from './thirdSet.js';
 import expandedCards from './expandedCards.json' with { type: 'json' };
 
 const dragon = (id, name, cost, atk, hp, text, color = 'blue', extra = {}) => ({
@@ -27,12 +28,12 @@ export const CARDS = [
   spell('dance', '龙之舞', 3, '从牌库各抽 1 张龙语魔法和龙随从。如果自己场上存在龙随从，再获得那张随从的 1 张原始复制。', true, { generated: true, art: 'wave', color: 'violet' }),
   dragon('cloud', '云中翔龙', 3, 200, 300, '入场时：选择自己手卡的 1 只龙随从，获取 1 张原始复制；如果自己场上存在其他龙，那张复制花费 -1。', 'teal'),
   dragon('kalecgos', '碧蓝王子•卡雷苟斯', 4, 200, 400, '在场时：如果自己场上存在其他龙随从，自己每个费用阶段使用的第 1 只龙随从花费 -2。', 'violet'),
-  ...expandedCards,
+  ...expandedCards, ...thirdSet,
   { id: 'prayerFaith', name: '信众', type: '随从', tribe: '祷告', faction: '虔诚祷告',
     cost: 0, atk: 0, hp: 100, generated: true, color: 'violet', text: '〔主战者守护〕' },
 ];
 export const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));
-export const TYPES = ['全部', '法术', '随从', '武器', '阵地', '陷阱'];
+export const TYPES = ['全部', '法术', '随从', '武器', '阵地', '陷阱', '任务', '任务奖励'];
 export const TEMPLATE_NAME = '碧蓝之龙誓约';
 export const TEMPLATE_DECK = [
   'sindragosa','order','encourage','encourage','mirage','mirage','rain','rain',
@@ -50,10 +51,16 @@ export const BUILTIN_DECKS = [
     ...['轻盈祷文','圣祷图章','奉礼执事','福生祷文'].flatMap(n => copies(n)),
     ...copies('堤首神父',2), ...copies('圣经祷文'),
   ] },
+  cloudDeck,
 ];
+function cloudRestriction(ids) {
+  return ids.includes('cloud16') && ids.some(id => CARD_BY_ID[id]?.pool !== 'cloud')
+    ? '「幻想中的青云观」仅限全青云卡组' : '';
+}
 export function validateDeck(ids) {
   if (!Array.isArray(ids) || ids.length !== 20) return '卡组需要恰好 20 张牌';
   if (ids.some(id => !Object.hasOwn(CARD_BY_ID, id))) return '卡组含有未知卡牌';
+  if (cloudRestriction(ids)) return cloudRestriction(ids);
   const counts = {};
   ids.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
   const aces = Object.keys(counts).filter(id => CARD_BY_ID[id].ace);
@@ -65,6 +72,7 @@ export function validateDeck(ids) {
 export function validateTestDeck(ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 20) return '测试编队需要 1 至 20 张牌';
   if (ids.some(id => !Object.hasOwn(CARD_BY_ID,id) || (CARD_BY_ID[id].faction && CARD_BY_ID[id].generated))) return '含有未知或衍生卡牌';
+  if (cloudRestriction(ids)) return cloudRestriction(ids);
   const counts = {};
   ids.forEach(id => { counts[id]=(counts[id]||0)+1; });
   if (Object.entries(counts).some(([id,n]) => n>(CARD_BY_ID[id].ace?1:2))) return '同名普通卡最多两张，王牌最多一张';

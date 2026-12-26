@@ -1,7 +1,45 @@
 import { CARD_BY_ID as C } from './cards.js';
-import { spawnPosition, distance, ATTACK_RANGE } from './battleField.js';
+import { active, activationCost, buff, cloud, crew, damageAll, damageRandom, dream, progress, requiredDao, revive, wound } from './mechanics.js';
+import { changeDao, cloudChoice, cloudEffect, usesDao } from './cloudEffects.js';
+import { dreamChoice, dreamEffect, dreamEnter, dreamLeave, dreamStage } from './dreamEffects.js';
+import { seaChoice, seaEffect, seaEnter, seaHand, seaLeave, seaStage } from './seaEffects.js';
+import { spawnPosition, distance, ATTACK_RANGE, FIELD_WIDTH, FIELD_HEIGHT } from './battleField.js';
 
 const MINUTE = 60000;
+const kit = H=>({...H,deploy,enqueue,heal,heroDamage});
+const spellLike = d=>['法术','任务','任务奖励'].includes(d.type);
+export function entered(g,u,H) {
+  if (!g.progress && !g.rival?.progress && !C[u.id].pool) return;
+  const p=progress(g);
+  if (cloud(u)) buff(g,u,100*Math.floor((p.thunder||0)/20)+(usesDao(u)?p.master:0));
+  dreamEnter(g,kit(H),u);
+  seaEnter(g,kit(H),u);
+}
+export function departed(g,u,H,died=true) {
+  if (!g.progress && !g.rival?.progress && !C[u.id].pool) return;
+  const K=kit(H);
+  dreamLeave(g,K,u,died);
+  seaLeave(g,K,u,died);
+  if (!u.silenced) {
+    if (u.id==='cloud61') changeDao(g,H,1);
+    if (u.id==='cloud135') changeDao(g,H,5);
+    if (u.id==='cloud100' && changeDao(g,H,-3)) H.draw(g);
+  }
+}
+export function setAttack(g,u,H,target,dealt) {
+  const K=kit(H);
+  if (crew(u) && target!==g.hero) for(const v of active(g,'sea196')) wound(target);
+  if (u.id==='dream232') { heal(g,dealt,H); revive(g,K,dream); }
+  if (u.id==='dream256') { H.removeUnit(g,u); damageRandom(g,K,200,u.id); }
+  if (g.ext) flushExpanded(g,H);
+}
+export function beforeRefresh(g,H) {
+  if (g.progress) seaStage(g,kit(H));
+}
+export function snowDeath(g,H) {
+  revive(g,kit(H),c=>dream(c) && C[c.id].cost<=3);
+}
+
 const isLamp = c => c?.id?.startsWith('lamp');
 const isPrayer = c => c?.id?.startsWith('prayer');
 const isTaboo = c => c?.id?.startsWith('taboo');
@@ -70,7 +108,7 @@ function markRandom(g,items,n,H) {
   }
   return old;
 }
-function enqueue(g,id,extra={}) { state(g).tasks.push({id,...extra}); }
+export function enqueue(g,id,extra={}) { state(g).tasks.push({id,...extra}); }
 function choose(g,H,action,items,extra={}) {
   if(!items.length) return false;
   g.pending={kind:'expanded', action, ...extra, options:items.map(x=>({
@@ -86,11 +124,17 @@ function option(g,H,action,labels,extra={}) {
 function deploy(g,id,H,source=null,position=null) {
   const d=C[id]; if(!d) return;
   const u=source || H.instance(g,id);
+  if (d.pool) progress(g);
   if(d.type==='武器') {
     for(const old of [...g.board].filter(c=>C[c.id].type==='武器')) leaveExpanded(g,old,H);
     u.durability=u.durability ?? d.durability;
   }
   u.hp=u.hp ?? d.hp; u.atk=u.atk ?? d.atk;
+  if (d.hp!=null) {
+    u.hp=(u.hp>0?u.hp:d.hp)+(u.extraHp||0);
+    u.maxHp=u.hp;
+    delete u.extraHp;
+  }
   u.pos=spawnPosition(g,position);
   u.nextAttack=((d.type==='随从' && u.atk>0 && !d.tribe.includes('司辰')) || (d.type==='武器' && (u.atk>0 || id==='taboo2'))) ? g.time+1500 : null;
   g.board.push(u);
@@ -111,7 +155,8 @@ function deploy(g,id,H,source=null,position=null) {
     if(named(g,'lamp32').length) gain(g,'lamp4',H);
   }
   if(id==='lamp26') u.expires=g.time+120000;
-  enqueue(g,id,{enter:u.uid});
+  if (!u.skipEnter && !u.silenced) enqueue(g,id,{enter:u.uid});
+  entered(g,u,H);
   say(g,H,'入场「'+d.name+'」');
 }
 export function leaveExpanded(g,u,H) {
@@ -131,7 +176,8 @@ export function leaveExpanded(g,u,H) {
   if(id==='lamp44') for(const enemy of state(g).enemyBoard) { enemy.atk=(enemy.atk||0)+600; enemy.hp=(enemy.hp||0)+600; }
   if(id==='prayer1') advancePrayers(g,2,H);
   if(id==='prayer34') for(const c of u.history||[]) enqueue(g,c.id,{resolve:H.instance(g,c.id),x:5});
-  H.discard(g,u);
+  departed(g,u,H);
+  H.discard(g,C[u.id].pool ? H.instance(g,id,{discount:u.discount,temporary:u.temporary}) : u);
 }
 function returnDiscard(g,n,H,predicate=()=>true) {
   for(let i=0;i<n;i++) {const c=pick(g.discard.filter(predicate),H,g); if(!c) break; g.discard.splice(g.discard.indexOf(c),1); g.deck.push(c);}
@@ -162,6 +208,7 @@ function makeChoice(g,c,H) {
 }
 export function onHandExpanded(g,c,H,reason='gain') {
   const e=state(g);
+  if (C[c.id].pool==='sea') seaHand(g,H,c);
   if(e.witnessAll || e.witnessUntil>g.time) mark(c,g,H);
   if(c.id==='taboo0') {taboo(g,2,H); if(e.taboo>=10) {c.id='taboo1'; c.durability=5;}}
   if(c.id==='taboo3') {taboo(g,2,H); heroDamage(g,100,H);}
@@ -178,6 +225,8 @@ export function onHandExpanded(g,c,H,reason='gain') {
 export function expandedCost(g,c,cost) {
   const e=state(g);
   if(witness(c)) return C[c.id].cost;
+  if(c.id==='cloud111') cost-=Math.floor((c.daoProgress||0)/10);
+  if(c.id==='dream123') cost-=Math.min(5,g.discard.filter(x=>C[x.id].tribe.includes('幻龙')).length);
   if(isPrayer(c) && e.prayerDiscount) cost-=e.prayerDiscount;
   if(isPrayer(c) && e.nextFree) cost=0;
   if(named(g,'lamp32').length || named(g,'lamp37').length) cost++;
@@ -185,12 +234,16 @@ export function expandedCost(g,c,cost) {
 }
 export function expandedCanPlay(g,c) {
   const e=state(g);
+  if ((g.progress?.dao||0)<requiredDao(c.id)) return false;
   return !e.locked && c.id!=='taboo9' && (c.id!=='taboo2'||e.taboo>=6);
 }
 export function expandedNeedsX(c) { return isPrayer(c) && C[c.id].text.includes('〔祷告X〕'); }
 export function beginExpanded(g,c,H,opts={}) {
   const e=state(g);
   if(C[c.id].ace) e.usedAce=true;
+  if (C[c.id].pool) progress(g);
+  if (C[c.id].pool==='cloud' && g.initialDeck.includes('cloud16')) changeDao(g,H,1);
+  if (C[c.id].pool && C[c.id].type==='随从') c.fromHand=true;
   if(witness(c)) {
     for(const u of named(g,'lamp9')) {u.barrier=true; g.mana=Math.min(g.maxMana,g.mana+1);}
     if(e.prayerDraw) {drawN(g,1,H); g.mana=Math.min(g.maxMana,g.mana+1);}
@@ -219,7 +272,7 @@ export function beginExpanded(g,c,H,opts={}) {
     const copies=named(g,'prayer10').length+named(g,'prayer35').length+(e.repeatPrayer||0);
     if(e.repeatPrayer) e.repeatPrayer--;
     for(let i=0;i<copies;i++) e.delayed.push({card:H.instance(g,c.id),x,due:due+delay});
-  } else if(C[c.id].type==='法术') {
+  } else if(spellLike(C[c.id])) {
     if(makeChoice(g,c,H)) return;
     enqueue(g,c.id,{resolve:c});
   } else deploy(g,c.id,H,c,opts.position);
@@ -234,6 +287,12 @@ function chooseZone(g,H,action,zone,predicate=()=>true,extra={}) {
   return choose(g,H,action,g[zone].filter(predicate),extra);
 }
 function resolve(g,id,H,x=5,ctx={}) {
+  if(C[id]?.pool) {
+    const u=getUnit(g,ctx.enter);
+    if(ctx.enter && (!u || u.silenced)) return;
+    const handler={dream:dreamEffect,cloud:cloudEffect,sea:seaEffect}[C[id].pool];
+    return handler(g,kit(H),id,u,ctx.stage);
+  }
   const e=state(g);
   switch(id) {
     case 'lamp0': chooseSkill(g,H,getUnit(g,ctx.enter)); break;
@@ -343,7 +402,7 @@ function resolve(g,id,H,x=5,ctx={}) {
       for(let i=0;i<x+1;i++) H.hitUnit(g,g.rival && pick([null,...g.rival.board],H,g),100,'纷争祷文');
       break;
     case 'prayer5': case 'prayer25': {
-      const pool=[...(g.rival?.board || [])];
+      const pool=[...(g.rival?.board || [])].filter(c=>!c.spellImmune && c.id!=='sea113');
       for(let i=0;i<x && pool.length;i++) {
         const u=pick(pool,H,g);
         pool.splice(pool.indexOf(u),1);
@@ -353,7 +412,7 @@ function resolve(g,id,H,x=5,ctx={}) {
       break;
     }
     case 'prayer12':
-      for (const u of [...(g.rival?.board || [])]) H.hitUnit(g,u,x*100,'战争祷文');
+      for (const u of [...(g.rival?.board || g.enemyBoard || [])]) H.hitUnit(g,u,x*100,'战争祷文');
       break;
     case 'prayer27':
       for(let i=0;g.rival && i<Math.ceil(x/2) && g.rival.hand.length;i++) {
@@ -389,7 +448,7 @@ function resolve(g,id,H,x=5,ctx={}) {
     }
     case 'prayer20': e.blessing=Math.max(e.blessing,g.time+x*20000); break;
     case 'prayer21':
-      for(const u of [...g.board,...(g.rival?.board||[])].filter(u=>C[u.id].type==='随从' && !witness(u))) u.atk=Math.max(0,(u.atk??C[u.id].atk??0)-x*100);
+      for(const u of [...g.board,...(g.rival?.board||[])].filter(u=>C[u.id].type==='随从' && !u.spellImmune && u.id!=='sea113' && !witness(u))) u.atk=Math.max(0,(u.atk??C[u.id].atk??0)-x*100);
       break;
     case 'prayer28': e.repeatPrayer=3; break;
     case 'prayer13': {
@@ -438,7 +497,7 @@ export function flushExpanded(g,H) {
           g.mana-=cost;
         }
         if(prayerSpell(c)) e.delayed.push({card:c,x:task.x||5,due:Math.max(g.time,g.nextStage+((task.x||5)-1)*MINUTE-e.prayerAdvance)});
-        else if(d.type==='法术') enqueue(g,c.id,{resolve:c,x:task.x});
+        else if(spellLike(d)) enqueue(g,c.id,{resolve:c,x:task.x});
         else deploy(g,c.id,H,c);
       }
       else if(task.schedule) {
@@ -476,6 +535,10 @@ export function expandedChoose(g,value,H) {
   g.pending=null;
   const e=state(g), card=all(g).find(c=>c.uid===value);
   switch(p.action) {
+    case 'setChoice': {
+      const fn=p.effect.startsWith('cloud')?cloudChoice:p.effect.startsWith('sea')?seaChoice:dreamChoice;
+      fn(g,kit(H),p,value); break;
+    }
     case 'skill': {
       const u=getUnit(g,p.unit); if(u) u.skills=[...(u.skills||[]),value];
       enqueue(g,value,{resolve:H.instance(g,value)}); gain(g,'lamp4',H); gain(g,'lamp5',H); break;
@@ -510,7 +573,7 @@ export function expandedChoose(g,value,H) {
     case 'dash': {
       if(p.mode==='2') taboo(g,1,H);
       const f=g.field.hero, d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[value];
-      if(d) {f.x=Math.max(25,Math.min(1175,f.x+d[0]*50)); f.y=Math.max(25,Math.min(575,f.y+d[1]*50));} break;
+      if(d) {f.x=Math.max(25,Math.min(FIELD_WIDTH-25,f.x+d[0]*50)); f.y=Math.max(25,Math.min(FIELD_HEIGHT-25,f.y+d[1]*50));} break;
     }
     case 'balance':
       if(card) {
@@ -557,6 +620,12 @@ export function stageExpanded(g,H) {
   if(!g.ext) return;
   const e=state(g);
   e.locked=false; e.stageUsed={};
+  if (g.progress) {
+    const p=g.progress;
+    p.lastHit=!!p.hit; p.hit=false;
+    if (p.nextDao) { changeDao(g,H,p.nextDao); p.nextDao=0; }
+    dreamStage(g,kit(H));
+  }
   if(tabooActive(g)) {
     if(g.hero.hp!==2000) taboo(g,1,H);
     if(g.hero.hp<=1500) taboo(g,1,H);
@@ -564,6 +633,8 @@ export function stageExpanded(g,H) {
   }
   if(g.status!=='playing') return;
   for(const u of [...g.board]) {
+    if (['cloud105','cloud140','cloud145','cloud160','dream46','dream117'].includes(u.id))
+      enqueue(g,u.id,{enter:u.uid,stage:true});
     switch(u.id) {
       case 'lamp0': if(!g.pending) chooseSkill(g,H,u); break;
       case 'lamp11': enqueue(g,'lamp11',{enter:u.uid}); u.hp-=100; break;
@@ -644,10 +715,13 @@ export function reactToCard(g,event,H) {
 }
 export function activateExpanded(g,uid,H) {
   const u=getUnit(g,uid); if(!u) return g;
-  const cost=u.id==='taboo0'?1:u.id==='taboo1'?0:u.id==='taboo11'?2:null;
-  if(cost==null || g.mana<cost || state(g).locked) return g;
+  const cost=activationCost(u);
+  if(cost==null || g.mana<cost || state(g).locked || u.activatedAt===g.stage) return g;
+  u.activatedAt=g.stage;
   g.mana-=cost;
-  if(u.id==='taboo11') {taboo(g,1,H); H.hit(g,300,'血飞沫');}
+  if (u.id==='dream188') buff(g,u,200);
+  else if (u.id==='dream263') { u.discount=0; damageAll(g,kit(H),200,u.id); flushExpanded(g,H); }
+  else if(u.id==='taboo11') {taboo(g,1,H); H.hit(g,300,'血飞沫');}
   else {state(g).counter='counter'; say(g,H,'已准备反制敌方下一张卡牌。');}
   return g;
 }

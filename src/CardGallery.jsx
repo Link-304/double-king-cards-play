@@ -1,13 +1,16 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight, Crown, Droplet, Hammer, Heart, Search, Shield, Sparkles, Sun,
-  Sword, X,
+  Sword, X, Anchor, Cloud, Feather,
 } from 'lucide-react';
 import { CardArt } from './art.jsx';
 import { CARDS, TYPES } from './cards.js';
 import './card-collection.css';
 
 const factions = {
+  '青云': { tone:'qing', Icon:Cloud },
+  '幻想中的龙': { tone:'dream', Icon:Feather },
+  '出斑斓海': { tone:'sea', Icon:Anchor },
   '碧蓝之龙誓约': { tone: 'dragon', Icon: Droplet },
   '太阳无影': { tone: 'solar', Icon: Sun },
   '虔诚祷告': { tone: 'prayer', Icon: Sparkles },
@@ -40,6 +43,7 @@ function Stats({ card }) {
   return <span className="collection-stats">
     {card.atk != null && <span title="攻击"><Sword size={15}/><span className="stat-label">攻击</span>{card.atk}</span>}
     {card.hp != null && <span title="生命"><Heart size={14}/><span className="stat-label">生命</span>{card.hp}</span>}
+    {card.infinite && <span title="耐久"><Hammer size={15}/>∞</span>}
     {card.durability != null && <span title="耐久"><Hammer size={15}/><span className="stat-label">耐久</span>{card.durability}</span>}
   </span>;
 }

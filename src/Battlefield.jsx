@@ -1,3 +1,4 @@
+import { woundLabel } from './mechanics.js';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Crown, GalleryHorizontalEnd, Layers3, Link2, Shield, Sparkles, Swords, Target, Timer, X, Zap } from 'lucide-react';
 import { CARD_BY_ID as C } from './cards.js';
@@ -56,7 +57,7 @@ function FighterHud({ name, enemy = false, hp, max, armor, dummy = false, hand, 
     </div>
   </div>;
 }
-export function Battlefield({ game, opponent, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onSync, onSyncAction, paused = false }) {
+export function Battlefield({ children, game, opponent, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onSync, onSyncAction, paused = false }) {
   const [pointer, setPointer] = useState(null);
   const field = game?.field || createBattleField();
   const ended = game?.status === 'ended';
@@ -83,36 +84,38 @@ export function Battlefield({ game, opponent, timeLabel = '01:00', placing = nul
       <FighterHud name={game?.duel ? opponent : '训练木桩'} enemy dummy={!game?.duel} hp={game?.dummy.hp ?? enemyMax}
         max={enemyMax} armor={game?.dummy.armor ?? 2000} hand={game?.enemyHandCount} deck={game?.enemyDeckCount}/>
     </div>
-    <div className="court-surround"><div className={`court ${placing ? 'placing' : ''}`} onPointerMove={e => placing && setPointer(toPoint(e))}
+    <div className="court-surround"><div className={`court ${game?.progress?.scene || ''} ${placing ? 'placing' : ''}`} onPointerMove={e => placing && setPointer(toPoint(e))}
       onPointerLeave={() => setPointer(null)} onPointerDown={e => {
         if (e.button === 2) { onCancel?.(); return; }
         if (placing && e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
       }} onContextMenu={e => { e.preventDefault(); onCancel?.(); }}>
-      {controlled?.pos && <svg className="summon-guide sync-sector-guide" viewBox="0 0 1200 600" aria-hidden="true">
+      {controlled?.pos && <svg className="summon-guide sync-sector-guide" viewBox={`0 0 ${FIELD_WIDTH} ${FIELD_HEIGHT}`} aria-hidden="true">
         <path d={sectorPath(controlled.pos, field.aim || {x:1,y:0}, C[controlled.id].cost)}/>
       </svg>}
-      {action && controlled?.pos && <svg className="summon-guide sync-effect" viewBox="0 0 1200 600" aria-hidden="true">
+      {action && controlled?.pos && <svg className="summon-guide sync-effect" viewBox={`0 0 ${FIELD_WIDTH} ${FIELD_HEIGHT}`} aria-hidden="true">
         {action.kind === 'dodge'
           ? <line x1={action.from.x} y1={action.from.y} x2={controlled.pos.x} y2={controlled.pos.y} stroke="#2487aa" strokeWidth="12" strokeDasharray="12 8"/>
           : <path d={sectorPath(action.from, action.aim, action.cost)} fill="#ffe49a99" stroke="#a9670b" strokeWidth="4"/>}
       </svg>}
-      {placing && <svg className="summon-guide" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
+      {placing && <svg className="summon-guide" viewBox={`0 0 ${FIELD_WIDTH} ${FIELD_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
         <circle cx={field.hero.x} cy={field.hero.y} r={SUMMON_RANGE} fill="#58cbb622" stroke="#258074" strokeWidth="3" strokeDasharray="10 8"/>
         {pointer && <circle cx={pointer.x} cy={pointer.y} r="22" fill={valid ? '#8be5af66' : '#e0776666'} stroke={valid ? '#1a805b' : '#be4329'} strokeWidth="3"/>}
       </svg>}
-      <FieldActor className="hero-actor" pos={field.hero} initialFacing={field.hero.x>field.opponent.x ? 4 : 0} label="己方">{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
-      {game?.duel ? <FieldActor className="hero-actor rival" pos={field.opponent} initialFacing={field.hero.x>field.opponent.x ? 0 : 4} label="对手">{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
-        : <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label="木桩"><DummyArt/></FieldActor>}
-      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name}>
+      <FieldActor className="hero-actor" pos={field.hero} initialFacing={field.hero.x>field.opponent.x ? 4 : 0} label={'己方'+woundLabel(game?.hero)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
+      {game?.duel ? <FieldActor className="hero-actor rival" pos={field.opponent} initialFacing={field.hero.x>field.opponent.x ? 0 : 4} label={'对手'+woundLabel(game?.dummy)}>{(facing,moving) => <HeroSprite facing={facing} moving={moving}/>}</FieldActor>
+        : <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label={'木桩'+woundLabel(game?.dummy)}><DummyArt/></FieldActor>}
+      {game?.enemyBoard?.map(u => <FieldActor className="dragon-actor rival" key={'enemy-'+u.uid} pos={u.pos || field.opponent} label={'敌 · '+C[u.id].name + woundLabel(u)}>
         {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
       </FieldActor>)}
-      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name}>
+      {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + woundLabel(u)}>
         {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
       </FieldActor>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div></div>
+    <div className={game ? 'battle-dock' : undefined}>
+    {children}
     <div className="battle-controls">
-      {placing && <><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></>}
+      {placing && <div className="placement-controls"><span className="placement-hint">点击范围内的地面召唤</span><button onClick={onCancel}><X size={15}/>取消</button></div>}
       <div className="command-buttons">
         <button className={controlled ? 'active' : ''} aria-pressed={!!controlled} disabled={inactive || !canSync} onClick={onSync}><Link2 size={16}/>{controlled ? '退出同步' : '同步'}</button>
         {controlled ? <>
@@ -123,6 +126,7 @@ export function Battlefield({ game, opponent, timeLabel = '01:00', placing = nul
           <button className={field.command === 'defend' ? 'active' : ''} aria-pressed={field.command === 'defend'} disabled={inactive} onClick={() => onCommand?.('defend')}><Shield size={16}/>防御</button>
         </>}
       </div>
+    </div>
     </div>
   </div>;
 }

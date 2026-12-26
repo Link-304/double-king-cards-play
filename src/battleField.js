@@ -1,6 +1,7 @@
 import { CARD_BY_ID as C } from './cards.js';
+import { active, enemies, trackMotion, wounds, woundsLocked } from './mechanics.js';
 
-export const FIELD_WIDTH = 1200;
+export const FIELD_WIDTH = 1120;
 export const FIELD_HEIGHT = 600;
 export const SUMMON_RANGE = 120;
 export const ATTACK_RANGE = 72;
@@ -10,13 +11,13 @@ const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
 const bounded = p => ({ x: clamp(p.x,25,FIELD_WIDTH-25), y: clamp(p.y,25,FIELD_HEIGHT-25) });
 export function createBattleField() {
   return {
-    hero: { x: 145, y: 300 }, opponent: { x: 1055, y: 300, stationary: false }, opponentDestination: null,
+    hero: { x: 145, y: 300 }, opponent: { x: FIELD_WIDTH-145, y: 300, stationary: false }, opponentDestination: null,
     input: { x: 0, y: 0 }, destination: null, command: 'attack',
     syncUid: null, aim: { x: 1, y: 0 }, manualAttackAt: 0, dodgeAt: 0,
   };
 }
 export function strongestMinion(g) {
-  return g.board.filter(u => C[u.id]?.type === '随从').reduce((best, u) => {
+  return g.board.filter(u => C[u.id]?.type === '随从' && !C[u.id].neutral).reduce((best, u) => {
     if (!best) return u;
     const a = C[u.id], b = C[best.id];
     const power = (u.atk ?? a.atk ?? 0) + (u.hp ?? a.hp ?? 0);
@@ -27,7 +28,7 @@ export function strongestMinion(g) {
   }, null);
 }
 export function controlledMinion(g) {
-  return g.field.syncUid ? g.board.find(u => u.uid === g.field.syncUid && C[u.id]?.type === '随从') : null;
+  return g.field.syncUid ? g.board.find(u => u.uid === g.field.syncUid && C[u.id]?.type === '随从' && !C[u.id].neutral) : null;
 }
 export function dodgePosition(pos, aim, opponent) {
   const n = Math.hypot(aim.x, aim.y);
@@ -87,6 +88,9 @@ export function advanceField(g, ms, random = Math.random) {
   if (ms <= 0) return;
   const f = g.field;
   const dt = ms/1000;
+  const before = g.progress || g.rival?.progress || wounds(g.hero) || wounds(g.dummy)
+    ? {hero:f.hero,opponent:{...f.opponent},units:g.board.map(u=>u.pos)} : null;
+  const speed=1+active(g,'dream100').length*0.2;
   const controlled = controlledMinion(g);
   if (!controlled) f.syncUid = null;
   if (!f.opponent.stationary) {
@@ -100,8 +104,8 @@ export function advanceField(g, ms, random = Math.random) {
   if (controlled) {
     if (length) {
       controlled.pos ||= spawnPosition(g);
-      controlled.pos = keepOutside(bounded({x:controlled.pos.x+f.input.x/length*210*dt,
-        y:controlled.pos.y+f.input.y/length*210*dt}), f.opponent, 43);
+      controlled.pos = keepOutside(bounded({x:controlled.pos.x+f.input.x/length*210*dt*speed,
+        y:controlled.pos.y+f.input.y/length*210*dt*speed}), f.opponent, 43);
     }
   } else if (length) {
     f.destination = null;
@@ -116,36 +120,60 @@ export function advanceField(g, ms, random = Math.random) {
     if (!u.pos) u.pos = spawnPosition(g);
     if (C[u.id].type==='武器') {u.pos={x:f.hero.x,y:f.hero.y}; return;}
     if (C[u.id].type!=='随从') return;
+    if (u.id==='sea230') {
+      if (!u.wander || distance(u.wander,u.pos)<2)
+        u.wander={x:25+random()*(FIELD_WIDTH-50),y:25+random()*(FIELD_HEIGHT-50)};
+      u.pos=moveToward(u.pos,u.wander,135*dt);
+      return;
+    }
     const enemy = attackTarget(g,u);
-    if (f.command === 'attack' || enemy) {
-      const focus = enemy?.pos ?? f.opponent;
+    if (f.command === 'attack' || enemy || C[u.id].neutral) {
+      const focus = enemy===g.hero ? f.hero : enemy?.pos ?? f.opponent;
       const angle = (g.duel && f.hero.x > focus.x ? 0 : Math.PI) + (i % 8) * Math.PI/4;
       const target = bounded({ x: focus.x + Math.cos(angle)*60, y: focus.y + Math.sin(angle)*60 });
-      u.pos = keepOutside(moveToward(u.pos,target,155*dt,1),f.opponent,43);
+      u.pos = keepOutside(moveToward(u.pos,target,155*dt*speed,1),f.opponent,43);
     } else {
       const angle = (i % 8) * Math.PI/4;
       const guard = bounded({ x: f.hero.x + Math.cos(angle)*65, y: f.hero.y + Math.sin(angle)*65 });
-      u.pos = moveToward(u.pos,guard,155*dt,2);
+      u.pos = moveToward(u.pos,guard,155*dt*speed,2);
     }
   });
+  if (before) {
+    const locked=woundsLocked(g), time=g.time+ms;
+    trackMotion(g.hero,before.hero,f.hero,time,locked);
+    if (!g.rival) trackMotion(g.dummy,before.opponent,f.opponent,time,locked);
+    g.board.forEach((u,i)=>{ if (u.pos && before.units[i]) trackMotion(u,before.units[i],u.pos,time,locked); });
+  }
 }
 // Defenders intercept nearby attackers. A guarding follower protects the opposing hero.
 export function attackTarget(g,unit) {
-  if (!g.rival || !unit.pos) return null;
+  if (!unit.pos) return null;
+  if (unit.id==='sea113') {
+    const options=[g.hero,g.dummy,...g.board,...enemies(g)].filter(c=>c!==unit && (!c.id || C[c.id].type==='随从'));
+    const rank=c=>{
+      const point=c===g.hero ? g.field.hero : c.pos||g.field.opponent;
+      return distance(unit.pos,point) - FIELD_WIDTH*2*((c.id && /亚哈|以实玛利/.test(C[c.id].name)?4:0)+
+        (!c.moving?1:0)+(wounds(c)?1:0));
+    };
+    const best=options.reduce((a,b)=>rank(a)<=rank(b)?a:b);
+    return best===g.dummy ? null : best;
+  }
   const defending = g.field.command === 'defend';
   let target = null, best = Infinity;
-  for (const other of g.rival.board) {
+  for (const other of [...enemies(g),...g.board.filter(c=>C[c.id].neutral)]) {
     if (!other.pos || C[other.id].type !== '随从') continue;
-    const guard = !other.silenced && C[other.id].text.includes('〔主战者守护〕');
+    const guard = !other.silenced && (C[other.id].text.includes('主战者守护') ||
+      C[other.id].text.includes('随从守护') && enemies(g).some(c=>c!==other && c.pos && distance(unit.pos,c.pos)<=ATTACK_RANGE));
     const d = distance(unit.pos,other.pos);
-    if (defending ? distance(g.field.hero,other.pos) > 180 : !guard && d > ATTACK_RANGE) continue;
+    if (defending ? distance(g.field.hero,other.pos) > 180 : !guard && !C[other.id].neutral && d > ATTACK_RANGE) continue;
     const score = d - (guard ? FIELD_WIDTH * 2 : 0);
     if (score < best) { target = other; best = score; }
   }
   return target;
 }
 export function canStrike(g, unit) {
-  return !!unit.pos && distance(unit.pos,attackTarget(g,unit)?.pos ?? g.field.opponent) <= ATTACK_RANGE &&
+  const other=attackTarget(g,unit);
+  return !!unit.pos && distance(unit.pos,other===g.hero ? g.field.hero : other?.pos ?? g.field.opponent) <= ATTACK_RANGE &&
     ((unit.atk ?? C[unit.id].atk ?? 0) > 0 || unit.id==='taboo2') &&
     (C[unit.id].type!=='武器' || g.field.command==='attack') && !C[unit.id].tribe?.includes('司辰');
 }

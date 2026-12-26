@@ -599,7 +599,7 @@ input, textarea, select, .search-box { background-color: #11232b; border-color: 
 .battle-clock svg { display: none; } .battle-clock strong { font-family: var(--mono); font-size: 18px; line-height: 1.1; }
 .battle-clock small { color: #b3c4bd; font-size: 10px; }
 .court {
-  position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden;
+  position: relative; width: 100%; aspect-ratio: 28 / 15; overflow: hidden;
   background: #f5f9f8 url('./royal-court.svg') center / 100% 100% no-repeat;
   cursor: crosshair; touch-action: manipulation;
 }

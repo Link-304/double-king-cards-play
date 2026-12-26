@@ -33,7 +33,10 @@ export function CardArt({ card }) {
 
 // Layered, integer-grid illustrations keep the new factions crisp at card and field sizes.
 export function FactionArt({ card }) {
-  const palette = card.faction === '太阳无影'
+  const palette = card.pool === 'cloud' ? ['#122f42','#125465','#27948b','#51d3ab','#cbffdb','#ffffee']
+    : card.pool === 'sea' ? ['#121b42','#163570','#185d90','#32b4d7','#abeffa','#fff4ce']
+    : card.pool === 'dream' ? ['#301d57','#644097','#b069bb','#ec97bb','#ffd99c','#fffff2']
+    : card.faction === '太阳无影'
     ? ['#372742','#785277','#d88662','#ffbf55','#ffe69a','#fff9d9']
     : card.faction === '虔诚祷告'
       ? ['#24264e','#514788','#8773c9','#bd9be8','#e5ceff','#fff2d4']

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChartNoAxesColumn, Check, ChevronDown, Crown, Eye, EyeOff, Flag, GalleryHorizontalEnd, Info, ListCollapse, ListTree, Pause, Play, RotateCcw, Timer, Users } from 'lucide-react';
 import { CARD_BY_ID as C } from './cards.js';
+import { BattleProgress } from './BattleProgress.jsx';
+import { activationCost, canPayWounds, requiredDao, woundLabel } from './mechanics.js';
 import { expandedCanPlay } from './expandedEngine.js';
 import { CardArt } from './art.jsx';
 import { Battlefield, BattlePiles } from './Battlefield.jsx';
@@ -19,14 +21,17 @@ const directions = { w:[0,-1], ArrowUp:[0,-1], s:[0,1], ArrowDown:[0,1], a:[-1,0
 function HandCard({ game, card, onPlay, onCard, selected, onSelect, mulligan = false }) {
   const def = C[card.id];
   const cost = mulligan ? def.cost : cardCost(game, card);
-  const playable = game.status === 'playing' && !game.waiting && !game.pending && cost <= game.mana &&
+  const daoThreshold = requiredDao(card.id);
+  const blockedByDao = !mulligan && (game.progress?.dao || 0) < daoThreshold;
+  const playable = game.status === 'playing' && !game.waiting && !game.pending && (cost <= game.mana || canPayWounds(game,card,cost)) &&
     (!(C[card.id].faction || game.ext) || expandedCanPlay(game,card)) &&
     (card.id !== 'vault' || game.hand.some(c => C[c.id].type === '随从'));
   return <div className={`hand-card ${selected ? 'marked' : ''} ${!mulligan && !playable ? 'unavailable' : ''}`}>
-    <button className="hand-main" title={def.name + ' · ' + cost + ' 费'} disabled={!mulligan && !playable} onClick={() => mulligan ? onSelect(card.uid) : onPlay(card.uid)}>
+    <button className="hand-main" title={def.name + ' · ' + cost + ' 费' + (blockedByDao ? ' · 需要 '+daoThreshold+' 层道' : '')} disabled={!mulligan && !playable} onClick={() => mulligan ? onSelect(card.uid) : onPlay(card.uid)}>
       <div className="hand-image">
         <CardArt card={def}/><span className="cost">{cost}</span>
         {def.ace && <span className="ace-tag"><Crown size={11}/>王牌</span>}
+        {blockedByDao && <span className="playable-tag">需 {daoThreshold} 道</span>}
         {!mulligan && playable && <span className="playable-tag">{selected ? <Check size={11}/> : '可用'}</span>}
       </div>
       <div className="hand-copy"><strong>{def.name}</strong><span>{def.type}{card.bonus ? ' · 伤害 +' + card.bonus : ''}{card.delta ? ' · 费用 ' + card.delta : ''}</span><p>{def.text}</p>
@@ -47,7 +52,7 @@ function Choice({ pending, choose, seconds }) {
   };
   return <div className="modal-backdrop">
     <div className="modal choice-modal" role="dialog" aria-modal="true" aria-label="效果选择">
-      <div className="panel-body"><div className="eyebrow">EFFECT CHOICE</div><h2>效果选择</h2><p className="muted">{titles[pending.kind] || '请选择效果或目标'}</p>
+      <div className="panel-body"><div className="eyebrow">EFFECT CHOICE</div><h2>效果选择</h2><p className="muted">{pending.title || titles[pending.kind] || '请选择效果或目标'}</p>
         <div className="choice-list">{pending.options.map(o => <button className="deck-line" key={o.value} onClick={() => choose(o.value)}>{o.label}<ArrowRight size={15}/></button>)}</div>
         <p className="muted">{seconds ? '双方暂停，'+seconds+' 秒后自动选择第一项。' : '选择期间训练时钟暂停。'}</p>
       </div>
@@ -175,12 +180,11 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
             if (placing && validSummon(game.field,point)) {
               dispatch({type:'play',uid:placing,point}); setPlacing(null);
             }
-          }}/>
-        <DirectionJoystick disabled={paused || ended || !!game.pending} onChange={moveStick}/>
+          }}>
         <BattlePiles game={game} onExcite={() => dispatch({type:'excite'})}/>
         <div className="battle-side-tools">
-    <details className="panel battle-summary">
-      <summary><ChartNoAxesColumn size={16}/>伤害统计与战斗日志<ChevronDown size={15}/></summary>
+    <details name="battle-tools" className="panel battle-summary">
+      <summary><ChartNoAxesColumn size={16}/>日志<ChevronDown size={15}/></summary>
       <div className="panel-body battle-side">
         <div className="eyebrow">DAMAGE METER</div><h2>伤害排行</h2>
         <div className="stat-row"><span>总伤害</span><strong>{game.total.toLocaleString()}</strong></div>
@@ -190,27 +194,29 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
         <div className="battle-log">{game.logs.map(l => <p className={l.kind} key={l.id}><time>{clock(l.time)}</time> {l.text}</p>)}</div>
       </div>
     </details>
-        <details className="panel battle-tools">
-          <summary><Users size={16}/>{!room && '训练工具 · '}场上随从 <b>{game.board.length}</b><ChevronDown size={15}/></summary>
+        <details name="battle-tools" className="panel battle-tools">
+          <summary><Users size={16}/>随从 <b>{game.board.length}</b><ChevronDown size={15}/></summary>
+          <div className="tool-popover">
           <div className="expanded-tools">
-            {game.ext && <p className="muted">禁忌值 {game.ext.taboo} · 祷告中 {game.ext.delayed.length} 张</p>}
+            {!game.board.length && <p className="muted">暂无场上单位</p>}
             {game.ext?.delayed.map(p => <p className="muted" key={p.card.uid}>{C[p.card.id].name} · 祷告 {p.x} · 剩余 {Math.max(0,Math.ceil((p.due-game.time)/1000))} 秒</p>)}
             {!room && game.ext && <div className="command-buttons">
               {[['法术',false],['随从',true],['法术',true]].map(([type,witness],i) => <button className="small-button" key={i} onClick={() => setGame(g => simulateEnemyAction(g,{type,witness}))}>模拟敌方{witness?'证影':''}{type}</button>)}
             </div>}
           </div>
           <div className="board-list">{game.board.map(u => <div className="board-unit" key={u.uid}>
-            <strong>{C[u.id].name}</strong><span>{u.atk ?? C[u.id].atk ?? 0} 攻 / {u.hp ?? C[u.id].hp ?? u.durability ?? '—'} {C[u.id].type==='武器'?'耐久':'血'}</span>
+            <strong>{C[u.id].name}{woundLabel(u)}{u.spellImmune ? ' · 法术无效' : u.spellUntargetable ? ' · 法术失协' : ''}</strong><span>{u.atk ?? C[u.id].atk ?? 0} 攻 / {u.hp ?? C[u.id].hp ?? u.durability ?? (C[u.id].infinite ? '∞' : '—')} {C[u.id].type==='武器'?'耐久':'血'}</span>
             <div><button className="small-button" onClick={() => onCard(C[u.id])}>详情</button>
-              {['taboo0','taboo1','taboo11'].includes(u.id) && <button className="small-button" disabled={ended} onClick={() => dispatch({type:'activate',uid:u.uid})}>激发</button>}
+              {activationCost(u) != null && <button className="small-button" disabled={ended || u.activatedAt===game.stage || game.mana < activationCost(u)} onClick={() => dispatch({type:'activate',uid:u.uid})}>{u.activatedAt===game.stage ? '已激发' : '激发 '+activationCost(u)}</button>}
               {!room && <button className="small-button" disabled={ended} onClick={() => setGame(g => simulateDeath(g,u.uid))}>模拟死亡</button>}</div>
           </div>)}</div>
+          </div>
         </details>
           {room ? <div className="training-toolbar panel" role="group" aria-label="对战控制">
             <div><span className="eyebrow">房间 {room.code}</span><strong><Timer size={14}/>{clock(game.time)}</strong></div>
             {!ended && <button className="small-button" onClick={() => { if (window.confirm('确定投降并结束这场对战？')) dispatch({type:'surrender'}); }}><Flag size={14}/>投降</button>}
           </div> : <div className="training-toolbar panel" role="group" aria-label="训练控制">
-            <div><span className="eyebrow">训练控制 · 阶段 {game.stage}</span><strong><Timer size={14}/>已用时 {clock(game.time)}</strong></div>
+            <div><span className="eyebrow">训练控制</span><strong><Timer size={14}/>{clock(game.time)}</strong></div>
             {!ended && <select value={speed} aria-label="训练速度" onChange={e => setSpeed(Number(e.target.value))}>
               <option value={1}>1×</option><option value={5}>5×</option><option value={10}>10×</option>
             </select>}
@@ -222,6 +228,9 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
             </div>
           </div>}
         </div>
+        </Battlefield>
+        <BattleProgress game={game}/>
+        <DirectionJoystick disabled={paused || ended || !!game.pending} onChange={moveStick}/>
       </div>
       <aside className={`panel battle-hand-panel hand-${handMode}`}>
           <div className="hand-heading"><strong><GalleryHorizontalEnd size={15}/>手牌 <b>{game.hand.length}</b></strong>

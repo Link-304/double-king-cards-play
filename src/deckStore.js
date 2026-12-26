@@ -30,13 +30,19 @@ export function restoreDeckStore(saved) {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem('dkc-decks-v1') || 'null');
-    return restoreDeckStore(saved);
+    const store = restoreDeckStore(saved);
+    if (saved && saved.templateVersion !== 3 && Array.isArray(saved.decks) &&
+        !store.decks.some(d => d.id === 'builtin-cloud')) {
+      store.decks.push(BUILTIN_DECKS.find(d => d.id === 'builtin-cloud'));
+      store.activeId ??= 'builtin-cloud';
+    }
+    return store;
   } catch { return initial(); }
 }
 export function useDeckStore() {
   const [store, setStore] = useState(load);
   useEffect(() => {
-    try { localStorage.setItem('dkc-decks-v1', JSON.stringify(store)); } catch {}
+    try { localStorage.setItem('dkc-decks-v1', JSON.stringify({...store,templateVersion:3})); } catch {}
   }, [store]);
   const active = store.decks.find(d => d.id === store.activeId) || null;
   function activate(id) {

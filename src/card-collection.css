@@ -12,6 +12,9 @@
 .collection [data-faction="solar"], .collection-dialog[data-faction="solar"] { --tone: #a45c0b; }
 .collection [data-faction="prayer"], .collection-dialog[data-faction="prayer"] { --tone: #7251b4; }
 .collection [data-faction="taboo"], .collection-dialog[data-faction="taboo"] { --tone: #b63e51; }
+[data-faction="qing"] { --tone:#047868; }
+[data-faction="sea"] { --tone:#155f94; }
+[data-faction="dream"] { --tone:#9e467e; }
 .collection-filters-panel, .collection-builder {
   padding: 20px 24px;
   border: 1px solid var(--edge);

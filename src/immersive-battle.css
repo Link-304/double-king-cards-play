@@ -25,9 +25,8 @@
   display: grid; place-items: center;
 }
 .training-main .immersive-game .court {
-  /* Mark the playable boundary without changing the 1200 × 600 coordinate space. */
-  width: min(100cqw, 200cqh); height: min(50cqw, 100cqh);
-  aspect-ratio: 2 / 1; max-height: none;
+  width: min(100cqw, calc(100cqh * 28 / 15)); height: auto;
+  aspect-ratio: 28 / 15; max-height: none;
   box-shadow: 0 4px #285069, 0 6px #779493, 0 11px 22px #23435c52;
 }
 .immersive-game .court { cursor: default; }
@@ -136,7 +135,7 @@
 .field-actor.synced-actor .actor-label { background: #035e80; }
 .immersive-game .modal-backdrop { z-index: 60; }
 
-/* The upper-left control group stays in document order as lists expand. */
+/* Dock buttons */
 .immersive-game .battle-side-tools .battle-tools { padding: 0; }
 .battle-side-tools details > summary {
   list-style: none; display: flex; align-items: center; gap: 8px;
@@ -154,7 +153,7 @@
 .battle-tools .expanded-tools, .battle-tools .board-list { padding-inline: 10px; }
 .battle-tools .board-list:not(:empty) { padding-bottom: 10px; }
 .battle-side-tools .battle-log { scrollbar-width: thin; }
-.immersive-game .training-toolbar { width: 100%; gap: 6px; padding: 7px; flex: none; align-items: stretch; }
+.immersive-game .training-toolbar { gap: 6px; align-items: stretch; }
 .immersive-game .training-toolbar > div:first-child { flex: 1; gap: 2px; padding: 2px 4px; }
 .immersive-game .training-toolbar .eyebrow { color: #52677c; font-size: 11px; letter-spacing: normal; }
 .immersive-game .training-toolbar strong { color: var(--ink); font-size: 13px; gap: 4px; }
@@ -163,7 +162,7 @@
   color: var(--ink); border: 1px solid #b5d4d5; border-radius: 7px;
   background: #edf9f8; font-size: 13px; font-weight: 700; padding-inline: 6px;
 }
-.immersive-game .toolbar-actions { width: 100%; gap: 4px; }
+.immersive-game .toolbar-actions { flex-wrap: nowrap; gap: 4px; }
 .immersive-game :is(.small-button, .battle-controls button, .battle-piles > button, .hand-heading button),
 .training-layout .battle-controls button {
   color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: none;
@@ -171,7 +170,7 @@
   transition: background .15s, color .15s, border-color .15s;
 }
 .immersive-game .toolbar-actions .small-button {
-  flex: 1; font-size: 12px; gap: 2px; padding: 7px 1px; white-space: nowrap;
+  font-size: 13px; gap: 4px; padding: 7px 10px; white-space: nowrap;
 }
 .immersive-game .toolbar-actions .small-button svg { width: 14px; height: 14px; }
 .immersive-game .toolbar-actions > button:first-child:not(:last-of-type) {
@@ -181,10 +180,8 @@
   color: #00655e; border-color: #67cfc1; background: #e2faf6;
 }
 .immersive-game .battle-controls, .immersive-game .battle-piles {
-  position: absolute; z-index: 30; bottom: 10px; padding: 6px;
+  padding: 6px;
 }
-.immersive-game .battle-controls { right: 10px; }
-.immersive-game .battle-piles { left: 10px; }
 .immersive-game .battle-piles > button, .immersive-game .battle-controls button { padding: 8px 12px; min-height: 36px; }
 .immersive-game .battle-controls button.active {
   background: var(--ink); border-color: var(--ink); color: #fff;
@@ -261,15 +258,6 @@
 .opening-hand .hand-card.marked { background: #fff6dd; border-color: #ffac29; }
 .opening-hand .hand-copy strong { color: var(--ink); }
 .opening-hand .hand-copy p { color: #445970; font-size: 13px; }
-.immersive-game .battle-side-tools {
-  position: absolute; z-index: 33; left: 10px; top: 82px;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
-  width: 224px; max-height: min(50dvh, 100dvh - 310px); overflow: auto;
-}
-.immersive-game .battle-side-tools:has(details[open]) { width: 320px; }
-.immersive-game .battle-tools, .immersive-game .battle-summary {
-  width: 100%; flex-shrink: 0;
-}
 .immersive-game .battle-tools .command-buttons, .immersive-game .board-unit > div { flex-wrap: wrap; }
 .immersive-game .battle-tools .board-list { grid-template-columns: 1fr; }
 .direction-joystick {
@@ -324,7 +312,7 @@
   .battle-clock .hud-mana small { font-size: 12px; }
   .battle-clock > div > span { font-size: 10px; }
   .battle-clock svg { display: none; }
-  .immersive-game .battle-side-tools { left: 5px; max-width: calc(100vw - 105px); }
+
   .immersive-game .result-banner { top: 50%; transform: translate(-50%, -50%); }
   .immersive-game .battle-hand-panel { width: 86px; right: 5px; padding: 4px; }
   .immersive-game .hand-heading strong { white-space: nowrap; padding: 0; gap: 3px; font-size: 12px; }
@@ -333,9 +321,6 @@
   .immersive-game .hand-compact .hand-copy strong { font-size: 11px; }
   .immersive-game .hand-compact .hand-detail { font-size: 10px; padding: 3px 1px; }
   .immersive-game .battle-controls .field-hint, .immersive-game .hand-compact .hand-instruction { display: none; }
-  .immersive-game .battle-controls, .immersive-game .battle-piles { bottom: 5px; padding: 4px; gap: 3px; }
-  .immersive-game .battle-controls { right: 5px; bottom: 45px; }
-  .immersive-game .battle-piles { left: 5px; }
   .immersive-game .battle-piles > button, .immersive-game .battle-controls button { padding: 4px; font-size: 11px; min-height: 26px; }
 }
 @media (max-width: 430px) {
@@ -346,61 +331,117 @@
   .battle-hud .fighter-values { font-size: 9px; }
   .fighter-counts svg { width: 10px; }
 }
-@media (max-height: 680px) {
-  .immersive-game .battle-side-tools { top: 76px; gap: 4px; }
-  .immersive-game .battle-side-tools details > summary { padding: 4px 6px; }
+
+/* Reserve just the HUD, hand and command strip. The board scales as one surface. */
+.immersive-game { --hud: 84px; --foot: 72px; --rail: 132px; --pad: 10px; --row: 50px; }
+.immersive-game .court-surround { inset: var(--hud) var(--rail) var(--foot) var(--pad); }
+.immersive-game .court.mountain::before, .immersive-game .court.ocean::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 20% 110%, #54b9a641, transparent 60%), linear-gradient(#8ebcaf24, transparent 40%);
 }
-@media (max-height: 590px), (max-width: 340px) {
-  .immersive-game .training-toolbar svg { display: none; }
+.immersive-game .court.ocean::before {
+  background: repeating-radial-gradient(ellipse at 80% 115%, #1282ae0c 0 3px, transparent 4px 19px), linear-gradient(#4ab9e61f, transparent 35%, #047fb342);
 }
-@media (max-height: 590px) {
-  .immersive-game .battle-side-tools { width: 175px; max-height: max(72px, 100dvh - 212px); gap: 3px; }
-  .battle-side-tools details > summary { gap: 4px; font-size: 12px; white-space: nowrap; }
-  .battle-side-tools summary svg:first-child { display: none; }
-  .immersive-game .training-toolbar { padding: 5px; gap: 4px; }
-  .immersive-game .training-toolbar .eyebrow { font-size: 9px; }
-  .immersive-game .training-toolbar strong { font-size: 12px; }
-  .immersive-game .training-toolbar select { padding: 3px; font-size: 12px; }
-  .immersive-game .toolbar-actions .small-button { padding-block: 5px; }
-  .immersive-game .direction-joystick { bottom: 60px; }
-  .immersive-game .joystick-pad { width: 70px; }
+.immersive-game .direction-joystick { bottom: var(--foot); left: var(--pad); }
+.immersive-game .joystick-pad { width: clamp(72px, 8vw, 118px); }
+.immersive-game .battle-hand-panel { max-height: calc(100dvh - 2 * var(--hud)); }
+.battle-dock {
+  position: absolute; inset: auto var(--pad) var(--pad); z-index: 45;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; pointer-events: none;
+}
+.battle-dock > *, .battle-side-tools > * { pointer-events: auto; }
+.battle-dock .battle-side-tools { display: contents; }
+.immersive-game .battle-dock :is(.panel,.battle-piles,.battle-controls) {
+  display: flex; flex-wrap: nowrap; height: var(--row); padding: 6px; overflow: visible;
+  position: static; width: auto; box-sizing: border-box;
+}
+.immersive-game .battle-dock .battle-controls { margin-left: auto; }
+.battle-dock .battle-controls .command-buttons { flex-wrap: nowrap; }
+.battle-dock .placement-controls, .battle-dock .battle-piles .table-effect-note {
+  position: absolute; bottom: calc(100% + 8px); right: 0; display: flex; gap: 8px; align-items: center;
+  padding: 5px 9px; border: 1px solid #c3d9df; background: #fff; border-radius: 8px; font-size: 12px;
+}
+.battle-dock .battle-piles .table-effect-note { left: 0; right: auto; }
+.immersive-game .battle-dock details > summary {
+  height: 100%; cursor: pointer; background: #edf3f7; border: 1px solid #dae5ed;
+  border-radius: 7px; padding: 0 10px;
+}
+.battle-dock details:not([open]) summary svg:last-child { transform: rotate(180deg); }
+.battle-dock details[open] summary svg:last-child { transform: none; }
+.immersive-game .battle-dock details[open] > summary { background: #ccf4ea; border-color: #61c7b8; }
+.battle-dock .battle-side, .battle-dock .tool-popover {
+  position: absolute; left: clamp(0px, 20vw, 300px); bottom: calc(100% + 8px);
+  width: min(355px, 100%); max-height: calc(100dvh - var(--hud) - var(--foot));
+  overflow: auto; padding: 10px; white-space: normal; background: #fff;
+  border-radius: 12px; border: 1px solid #bed4d9; box-shadow: 0 8px 28px #17395938;
+}
+.battle-dock .battle-log { min-height: 110px; }
+.battle-dock .battle-tools .expanded-tools .command-buttons { flex-wrap: wrap; }
+.battle-dock .battle-tools .expanded-tools .command-buttons button { font-size: 11px; }
+.immersive-game .battle-dock .battle-tools .board-unit { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.immersive-game .battle-dock .battle-tools .board-unit > div { display: flex; gap: 6px; }
+.immersive-game .battle-dock .battle-tools .board-unit strong { white-space: normal; }
+.immersive-game .actor-label { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.battle-dock .board-unit { overflow-wrap: anywhere; }
+.battle-progress {
+  position: absolute; z-index: 34; top: var(--hud); left: var(--pad); width: max-content;
+  border: 1px solid #bed5da; border-radius: 11px; color: #17334f;
+  background: #ffffffef; box-shadow: 0 4px 14px #153d4c1f; overflow: hidden; font-size: 12px;
+}
+.battle-progress > button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; padding: 8px 10px; color: #f8fffe; background: #183953; font-weight: 700;
+}
+.battle-progress > button svg:first-child { color: #62ead0; }
+.battle-progress > button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.battle-progress section { width: 155px; padding: 2px 10px 6px; max-height: calc(100dvh - var(--foot) - var(--hud) - 196px); overflow: auto; }
+.battle-progress p { margin: 0; padding: 6px 0; border-bottom: 1px solid #e3efef; }
+.battle-progress p:last-child { border: 0; }
+.battle-progress span { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.battle-progress b { color: #00796e; font-variant-numeric: tabular-nums; }
+.battle-progress progress { display: block; width: 100%; height: 6px; margin-top: 3px; accent-color: #008e83; }
+@media(max-width: 1260px) {
+  .battle-dock .toolbar-actions svg, .battle-dock summary svg:last-child { display: none; }
+  .immersive-game .battle-dock :is(button.small-button,a.small-button,.battle-piles > button,.battle-controls button,details > summary) { padding-inline: 6px; gap: 4px; }
+}
+@media(max-width: 1040px), (max-height: 590px) {
+  .immersive-game { --row: 40px; --foot: 56px; --pad: 6px; --hud: 76px; }
+  .immersive-game .battle-dock :is(.panel,.battle-controls,.battle-piles) { padding: 3px; gap: 3px; }
+  .immersive-game .battle-dock :is(.small-button,.battle-piles > button,.battle-controls button,details > summary,select) {
+    padding: 4px; font-size: 12px; min-height: 30px; gap: 3px;
+  }
+  .battle-dock .command-buttons { gap: 3px; }
+  .battle-dock { gap: 3px; }
+  .battle-dock :is(.training-toolbar,.battle-piles,.battle-controls,summary) svg, .battle-dock .training-toolbar .eyebrow { display: none; }
+  .battle-dock .training-toolbar strong { margin: auto; font-size: 12px; }
   .immersive-game .direction-joystick small { display: none; }
-  .immersive-game .battle-controls button, .immersive-game .battle-piles button { min-height: 26px; padding: 4px 6px; }
-  .immersive-game .hand-instruction { display: none; }
+  .battle-progress section { max-height: calc(100dvh - var(--hud) - var(--foot) - 115px); }
 }
-@media (max-height: 590px) and (max-width: 700px) and (orientation: landscape) {
-  .immersive-game .result-banner {
-    left: calc(50% + 45px); max-width: calc(100vw - 290px); padding: 6px;
-  }
+@media(max-width: 810px) {
+  .immersive-game { --foot: 98px; }
+  .battle-dock { flex-wrap: wrap; }
+  .immersive-game .battle-dock .training-toolbar { order: 1; margin: auto; flex-basis: 100%; justify-content: center; }
+  .battle-dock .training-toolbar > div:first-child { flex: none; }
+  .battle-dock .toolbar-actions { margin: 0; }
+  .battle-dock .battle-side,.battle-dock .tool-popover { left: 0; }
 }
-@media (max-height: 360px), (max-height: 640px) and (orientation: portrait) {
-  .immersive-game .battle-side-tools { gap: 2px; }
-  .immersive-game .battle-side-tools details > summary { padding-block: 1px; line-height: 16px; }
-  .immersive-game .battle-side-tools details > summary b { padding-block: 0; }
-  .training-main .immersive-game .training-toolbar { padding: 2px; gap: 2px; }
-  .immersive-game .training-toolbar > div:first-child { padding-block: 0; }
-  .immersive-game .toolbar-actions .small-button { padding-block: 2px; }
+@media(max-width: 700px) {
+  .immersive-game { --rail: 98px; --hud: 72px; }
+  .battle-dock .battle-piles button b, .battle-dock summary b { min-width: 0; padding: 1px 2px; }
+  .immersive-game .battle-dock :is(.battle-piles > button, .battle-controls button, details > summary) { font-size: 11px; padding-inline: 3px; }
+  .battle-progress section { width: 140px; }
 }
-/* Reserve the compact controls' footprint. The expanded lists can overlay the board. */
-@media (min-width: 701px) {
-  .immersive-game .court-surround { inset: 84px 134px 74px 246px; }
-  .immersive-game .battle-side-tools { top: 84px; }
-  .immersive-game .battle-hand-panel { max-height: calc(100% - 170px); }
-  .immersive-game .direction-joystick { left: clamp(40px, 4vw, 64px); }
+@media(max-width: 530px) {
+  .immersive-game { --foot: 142px; }
+  .immersive-game .battle-dock .battle-controls { order: -1; flex-basis: 100%; justify-content: flex-end; background: transparent; box-shadow: none; border: none; pointer-events: none; }
+  .battle-dock .battle-controls > * { pointer-events: auto; }
+  .battle-dock .battle-piles { flex: 1; justify-content: space-evenly; }
+  .battle-dock .battle-piles > button { flex: 1; }
+  .battle-dock .placement-hint { display: none; }
+  .immersive-game .joystick-pad { width: 70px; }
 }
-@media (min-width: 701px) and (max-height: 590px) {
-  .immersive-game .court-surround { inset: 76px 126px 60px 190px; }
-  .immersive-game .direction-joystick { left: 14px; }
-  .immersive-game .battle-side-tools { top: 76px; }
-  .immersive-game .battle-hand-panel { max-height: calc(100% - 150px); }
-}
-@media (max-width: 700px) and (orientation: landscape) {
-  .immersive-game .court-surround { inset: 72px 96px 78px 186px; }
-}
-@media (max-width: 700px) and (orientation: portrait) {
-  .immersive-game .battle-hand-panel { top: 82px; transform: none; }
-  .immersive-game .battle-hand-panel, .immersive-game .battle-side-tools {
-    max-height: max(82px, 50dvh - 25vw - 90px);
-  }
+@media(max-width: 700px) and (orientation: portrait) {
+  .immersive-game .battle-hand-panel { top: var(--hud); transform: none; }
+  .immersive-game .battle-hand-panel, .battle-progress section { max-height: max(85px, 50dvh - 27vw - 82px); }
   .immersive-game .court-surround { inset: 0 5px; }
 }
