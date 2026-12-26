@@ -66,9 +66,11 @@
 .immersive-game .battle-clock { left: 50%; transform: translateX(-50%); min-width: 96px; }
 .immersive-game .hud-mana { color: #185c86; font-weight: 700; }
 .immersive-game .training-toolbar {
-  position: absolute; z-index: 35; top: 82px; left: 10px; right: 10px;
-  display: flex; justify-content: flex-end; align-items: center;
-  padding: 0; border: 0; background: transparent; box-shadow: none; pointer-events: none;
+  position: static; display: flex; flex-direction: column; align-items: stretch;
+  width: 100%; gap: 6px; padding: 7px;
+  border: 1px solid #a18c69; background: linear-gradient(#fff6e5,#e6d5b5);
+  border-radius: 7px; box-shadow: inset 0 1px #fff, 0 3px 8px #17495844;
+  pointer-events: auto;
 }
 .immersive-game .training-toolbar > div { pointer-events: auto; }
 .immersive-game .training-toolbar > div:first-child {
@@ -160,7 +162,6 @@
   .immersive-game .fighter-icon { display: none; }
   .immersive-game .battle-clock { min-width: 86px; padding: 5px; }
   .immersive-game .battle-side-tools { top: 125px; left: 5px; max-width: 45vw; }
-  .immersive-game .training-toolbar { top: 75px; left: 5px; right: 5px; }
   .immersive-game .battle-hand-panel { width: 86px; right: 5px; padding: 4px; }
   .immersive-game .hand-expanded { width: min(260px, 70vw); }
   .immersive-game .battle-controls .field-hint { display: none; }

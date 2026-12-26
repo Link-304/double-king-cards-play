@@ -132,16 +132,6 @@ export function TrainingArena({ store, onCard }) {
   const ended = game.status === 'ended';
   const ranking = Object.entries(game.damage).sort((a,b) => b[1]-a[1]);
   return <div className="training-game immersive-game">
-    <div className="training-toolbar panel">
-      <div><span className="eyebrow">训练控制 · 阶段 {game.stage}</span><strong><Timer size={16}/>已用时 {clock(game.time)}</strong></div>
-      <div className="toolbar-actions">
-        {!ended && <><select value={speed} aria-label="训练速度" onChange={e => setSpeed(Number(e.target.value))}><option value={1}>1×</option><option value={5}>5×</option><option value={10}>10×</option></select>
-          <button className="small-button" onClick={() => setPaused(p => !p)}>{paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? '继续' : '暂停'}</button></>}
-        <button className="small-button" onClick={() => setGame(null)}><RotateCcw size={16}/>重开</button>
-        {!ended && <button className="small-button" onClick={() => setGame(stopTraining)}><Flag size={16}/>结束</button>}
-        <a className="small-button" href="#/home">大厅</a>
-      </div>
-    </div>
     {ended && <div className="result-banner"><Crown size={23}/><strong>{game.result === 'win' ? '训练完成 · 木桩击败' : game.result === 'loss' ? '训练结束 · 疲劳或无牌可抽' : '训练已结束'}</strong><span>用时 {clock(game.time)} · 总伤害 {game.total.toLocaleString()}</span></div>}
     <div className="game-layout">
       <div className="battle-main">
@@ -171,7 +161,7 @@ export function TrainingArena({ store, onCard }) {
         <div className="battle-log">{game.logs.map(l => <p className={l.kind} key={l.id}><time>{clock(l.time)}</time> {l.text}</p>)}</div>
       </div>
     </details>
-        {(game.ext || game.board.length > 0) && <details className="panel battle-tools">
+        <details className="panel battle-tools">
           <summary>训练工具 · 场上随从 {game.board.length}</summary>
           <div className="expanded-tools">
             {game.ext && <p className="muted">禁忌值 {game.ext.taboo} · 祷告中 {game.ext.delayed.length} 张</p>}
@@ -186,7 +176,17 @@ export function TrainingArena({ store, onCard }) {
               {['taboo0','taboo1','taboo11'].includes(u.id) && <button className="small-button" disabled={ended} onClick={() => setGame(g => activateCard(g,u.uid))}>激发</button>}
               <button className="small-button" disabled={ended} onClick={() => setGame(g => simulateDeath(g,u.uid))}>模拟死亡</button></div>
           </div>)}</div>
-        </details>}
+        </details>
+          <div className="training-toolbar panel">
+            <div><span className="eyebrow">训练控制 · 阶段 {game.stage}</span><strong><Timer size={16}/>已用时 {clock(game.time)}</strong></div>
+            <div className="toolbar-actions">
+              {!ended && <><select value={speed} aria-label="训练速度" onChange={e => setSpeed(Number(e.target.value))}><option value={1}>1×</option><option value={5}>5×</option><option value={10}>10×</option></select>
+                <button className="small-button" onClick={() => setPaused(p => !p)}>{paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? '继续' : '暂停'}</button></>}
+              <button className="small-button" onClick={() => setGame(null)}><RotateCcw size={16}/>重开</button>
+              {!ended && <button className="small-button" onClick={() => setGame(stopTraining)}><Flag size={16}/>结束</button>}
+              <a className="small-button" href="#/home">大厅</a>
+            </div>
+          </div>
         </div>
       </div>
       <aside className={`panel battle-hand-panel hand-${handMode}`}>
