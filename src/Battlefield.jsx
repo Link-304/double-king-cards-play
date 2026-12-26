@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
-import { createBattleField, validSummon, controlledMinion, strongestMinion, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
+import { createBattleField, validSummon, controlledMinion, strongestMinion, sectorPath, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
 import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.jsx';
 import { clientToField } from './fieldViewport.js';
 import { facingFromDelta } from './actorFacing.js';
@@ -61,10 +61,13 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
         if (placing && e.button === 0 && !ended) { const point = toPoint(e); if (point) onFieldClick?.(point); }
       }} onContextMenu={e => { e.preventDefault(); onCancel?.(); }}>
       <Court/>
+      {controlled?.pos && <svg className="summon-guide sync-sector-guide" viewBox="0 0 1200 600" aria-hidden="true">
+        <path d={sectorPath(controlled.pos, field.aim || {x:1,y:0}, C[controlled.id].cost)}/>
+      </svg>}
       {action && controlled?.pos && <svg className="summon-guide sync-effect" viewBox="0 0 1200 600" aria-hidden="true">
         {action.kind === 'dodge'
           ? <line x1={action.from.x} y1={action.from.y} x2={controlled.pos.x} y2={controlled.pos.y} stroke="#a6edff" strokeWidth="12" strokeDasharray="12 8"/>
-          : <path d={`M${controlled.pos.x} ${controlled.pos.y} l${action.aim.x*72} ${action.aim.y*72}`} stroke="#ffe49a" strokeWidth="9"/>}
+          : <path d={sectorPath(action.from, action.aim, action.cost)} fill="#ffe49a99" stroke="#ffe49a" strokeWidth="4"/>}
       </svg>}
       {placing && <svg className="summon-guide" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
         <circle cx={field.hero.x} cy={field.hero.y} r={SUMMON_RANGE} fill="#d8eaa51c" stroke="#e5d08c" strokeWidth="3" strokeDasharray="10 8"/>

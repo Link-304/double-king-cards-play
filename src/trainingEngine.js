@@ -342,8 +342,8 @@ export function syncAction(state, action) {
   const aim = g.field.aim || { x: 1, y: 0 }, from = { ...u.pos };
   g.field[key] = g.time + (action === 'attack' ? ATTACK_INTERVAL : 2000);
   if (action === 'dodge') u.pos = dodgePosition(u.pos, aim, g.field.opponent);
-  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,g.field.opponent)) strikeUnit(g,u);
-  g.field.action = { kind: action, uid: u.uid, from, aim: { ...aim }, until: g.time + 300 };
+  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,g.field.opponent,C[u.id].cost)) strikeUnit(g,u);
+  g.field.action = { kind: action, uid: u.uid, from, aim: { ...aim }, cost: C[u.id].cost, until: g.time + 300 };
   return g;
 }
 export function advanceTraining(state, ms) {

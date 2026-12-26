@@ -47,6 +47,10 @@
 .synced-actor .actor-label { border-color: #62e2ff; color: #b4f6ff; }
 .synced-actor .actor-sprite { filter: drop-shadow(0 0 4px #65dcff); }
 .sync-effect { opacity: .8; pointer-events: none; }
+.sync-sector-guide { pointer-events: none; }
+.sync-sector-guide path {
+  fill: #ffe0a126; stroke: #fff0b5b3; stroke-width: 2; stroke-dasharray: 8 6;
+}
 .immersive-game .battle-hud {
   position: static; display: contents;
 }

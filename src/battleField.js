@@ -40,9 +40,24 @@ export function dodgePosition(pos, aim, opponent) {
   }
   return p;
 }
-export function aimedAt(pos, aim, target) {
+// Printed cost scales the sync sector from 0 to 10.
+export function attackSector(cost = 0) {
+  const level = clamp(Number.isFinite(cost) ? cost : 0, 0, 10);
+  return { radius: 120 + 14 * level, angle: (80 + 6 * level) * Math.PI / 180 };
+}
+export function aimedAt(pos, aim, target, cost = 0) {
   const d = distance(pos,target), n = Math.hypot(aim.x,aim.y);
-  return !!n && d <= ATTACK_RANGE && (d === 0 || ((target.x-pos.x)*aim.x+(target.y-pos.y)*aim.y)/(d*n) >= Math.SQRT1_2);
+  const { radius, angle } = attackSector(cost);
+  return !!n && d <= radius && (d === 0 ||
+    ((target.x-pos.x)*aim.x+(target.y-pos.y)*aim.y)/(d*n) >= Math.cos(angle/2) - 1e-9);
+}
+export function sectorPath(pos, aim, cost = 0) {
+  const { radius, angle } = attackSector(cost);
+  const direction = Math.atan2(aim.y,aim.x);
+  const start = direction-angle/2, end = direction+angle/2;
+  const x1 = pos.x+radius*Math.cos(start), y1 = pos.y+radius*Math.sin(start);
+  const x2 = pos.x+radius*Math.cos(end), y2 = pos.y+radius*Math.sin(end);
+  return `M ${pos.x} ${pos.y} L ${x1} ${y1} A ${radius} ${radius} 0 0 1 ${x2} ${y2} Z`;
 }
 export function validSummon(field, p) {
   return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) &&
