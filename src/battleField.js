@@ -116,9 +116,11 @@ export function advanceField(g, ms, random = Math.random) {
     if (!u.pos) u.pos = spawnPosition(g);
     if (C[u.id].type==='武器') {u.pos={x:f.hero.x,y:f.hero.y}; return;}
     if (C[u.id].type!=='随从') return;
-    if (f.command === 'attack') {
-      const angle = Math.PI + (i % 8) * Math.PI/4;
-      const target = bounded({ x: f.opponent.x + Math.cos(angle)*60, y: f.opponent.y + Math.sin(angle)*60 });
+    const enemy = attackTarget(g,u);
+    if (f.command === 'attack' || enemy) {
+      const focus = enemy?.pos ?? f.opponent;
+      const angle = (g.duel && f.hero.x > focus.x ? 0 : Math.PI) + (i % 8) * Math.PI/4;
+      const target = bounded({ x: focus.x + Math.cos(angle)*60, y: focus.y + Math.sin(angle)*60 });
       u.pos = keepOutside(moveToward(u.pos,target,155*dt,1),f.opponent,43);
     } else {
       const angle = (i % 8) * Math.PI/4;
@@ -127,8 +129,23 @@ export function advanceField(g, ms, random = Math.random) {
     }
   });
 }
+// Defenders intercept nearby attackers. A guarding follower protects the opposing hero.
+export function attackTarget(g,unit) {
+  if (!g.rival || !unit.pos) return null;
+  const defending = g.field.command === 'defend';
+  let target = null, best = Infinity;
+  for (const other of g.rival.board) {
+    if (!other.pos || C[other.id].type !== '随从') continue;
+    const guard = !other.silenced && C[other.id].text.includes('〔主战者守护〕');
+    const d = distance(unit.pos,other.pos);
+    if (defending ? distance(g.field.hero,other.pos) > 180 : !guard && d > ATTACK_RANGE) continue;
+    const score = d - (guard ? FIELD_WIDTH * 2 : 0);
+    if (score < best) { target = other; best = score; }
+  }
+  return target;
+}
 export function canStrike(g, unit) {
-  return !!unit.pos && distance(unit.pos,g.field.opponent) <= ATTACK_RANGE &&
+  return !!unit.pos && distance(unit.pos,attackTarget(g,unit)?.pos ?? g.field.opponent) <= ATTACK_RANGE &&
     ((unit.atk ?? C[unit.id].atk ?? 0) > 0 || unit.id==='taboo2') &&
     (C[unit.id].type!=='武器' || g.field.command==='attack') && !C[unit.id].tribe?.includes('司辰');
 }

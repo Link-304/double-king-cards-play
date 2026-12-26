@@ -1,11 +1,57 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Crown, Minus, Plus, Search, Save, Layers3, X } from './pixelIcons.jsx';
+import { Check, Crown, Minus, Plus, Save, Pencil, Trash2 } from 'lucide-react';
 import { CARDS, CARD_BY_ID as C, TEMPLATE_DECK, validateDeck, validateTestDeck } from './cards.js';
 import { CardArt } from './art.jsx';
+import { CardFilters, factionName, factionTone } from './CardGallery.jsx';
 import { isBuiltinDeck } from './deckStore.js';
 
 function counts(ids) {
   return ids.reduce((map, id) => ({ ...map, [id]: (map[id] || 0) + 1 }), {});
+}
+const Thumbnail = React.memo(function Thumbnail({ card }) {
+  return <span className="deck-thumbnail"><CardArt card={card}/></span>;
+});
+function CardLabel({ card }) {
+  return <>
+    <Thumbnail card={card}/>
+    <span className="deck-cost" aria-label={card.cost + ' 费'}>{card.cost}</span>
+    <span className="deck-card-name">
+      <strong>{card.ace && <Crown size={14} aria-label="王牌"/>}{card.name}</strong>
+      <small>{factionName(card)} · {card.type}</small>
+    </span>
+  </>;
+}
+function CostCurve({ ids }) {
+  const bins = Array(8).fill(0);
+  let total = 0;
+  for (const id of ids) {
+    const cost = C[id].cost;
+    bins[Math.min(cost, 7)]++;
+    total += cost;
+  }
+  const max = Math.max(1, ...bins);
+  return <section className="deck-curve">
+    <div><strong>费用曲线</strong><span>平均费用 <b>{ids.length ? (total/ids.length).toFixed(1) : '—'}</b></span></div>
+    <div className="deck-bars">{bins.map((value,i) => {
+      const cost = i === 7 ? '7+' : i;
+      const label = cost + ' 费 · ' + value + ' 张';
+      return <div key={i} title={label} aria-label={label}>
+        <span style={{height: value / max * 100 + '%'}}>{value > 0 && <b>{value}</b>}</span>
+        <small>{cost}</small>
+      </div>;
+    })}</div>
+  </section>;
+}
+function DeckPreview({ ids, onCard }) {
+  const aces = ids.map(id => C[id]).filter(c => c.ace);
+  return <div className="deck-overview">
+    {!!aces.length && <div className="deck-aces">{aces.map(card =>
+      <button key={card.id} onClick={() => onCard(card)}>
+        <CardArt card={card}/>
+        <span><Crown size={15}/>王牌</span><strong>{card.name}</strong>
+      </button>)}</div>}
+    <CostCurve ids={ids}/>
+  </div>;
 }
 function DeleteDeckDialog({ deck, active, nextDeck, onCancel, onConfirm }) {
   const dialog = useRef(null);
@@ -52,6 +98,7 @@ export function DeckBuilder({ store, onCard }) {
   const [draft, setDraft] = useState([...(store.active?.ids ?? [])]);
   const [name, setName] = useState(store.active ? store.active.name + ' · 改编' : '新编队');
   const [search, setSearch] = useState('');
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [message, setMessage] = useState('');
   const [faction, setFaction] = useState('全部');
   const [sandbox, setSandbox] = useState(!!store.active?.sandbox);
@@ -61,6 +108,9 @@ export function DeckBuilder({ store, onCard }) {
   const activeCounts = counts(store.active?.ids ?? []);
   const aces = draft.filter(id => C[id].ace).length;
   const error = sandbox ? validateTestDeck(draft) : validateDeck(draft);
+  const available = CARDS.filter(c => (!c.faction || !c.generated) &&
+    (faction === '全部' || factionName(c) === faction) && c.name.includes(search.trim()) &&
+    (!selectedOnly || tally[c.id]));
   function canAdd(id) {
     const c=C[id];
     return draft.length<20 && (tally[id]||0)<(c.ace?1:2) &&
@@ -68,6 +118,7 @@ export function DeckBuilder({ store, onCard }) {
   }
   function newTestDeck() {
     setDraft([]); setName('新测试编队'); setSandbox(true); setFaction('全部');
+    setSelectedOnly(false); setSearch('');
     setMessage(''); setTab('编辑');
   }
   function loadTemplate() {
@@ -85,15 +136,24 @@ export function DeckBuilder({ store, onCard }) {
   function save() {
     if (store.save(name, draft, {sandbox})) { setMessage('已保存并启用新编队。'); setTab('编队'); }
   }
-  return <div className="panel panel-body">
-    <div className="tabs" role="tablist">{['卡组','编辑','编队'].map(t => <button key={t} role="tab" aria-selected={t === tab} className={t === tab ? 'selected' : ''} onClick={() => { setTab(t); setMessage(''); }}>{t}</button>)}</div>
+  return <div className="collection collection-builder">
+    <div className="collection-tabs" role="tablist" aria-label="构筑">{['卡组','编辑','编队'].map(t => <button key={t} role="tab" aria-selected={t === tab} onClick={() => { setTab(t); setMessage(''); }}>{t}</button>)}</div>
     {message && <div className="notice"><Check size={17}/>{message}</div>}
     {tab === '卡组' && (store.active ? <>
-      <div className="subheading"><div><div className="eyebrow">ACTIVE DECK</div><h2>{store.active.name}</h2><p className="muted">当前使用的卡组 · {store.active.ids.length} 张</p></div><div className="command-buttons">
-        <button className="secondary-action" onClick={newTestDeck}>新建测试编队</button>
-        <button className="secondary-action" onClick={() => { setDraft([...store.active.ids]); setSandbox(!!store.active.sandbox); setName(store.active.name + ' · 改编'); setTab('编辑'); }}>编辑卡组</button></div></div>
-      <div className="deck-list">{Object.entries(activeCounts).sort(([a],[b]) => C[a].cost-C[b].cost).map(([id,n]) =>
-        <button className="deck-line" key={id} onClick={() => onCard(C[id])}><span className="mini-cost">{C[id].cost}</span><span>{C[id].name}</span>{C[id].ace && <Crown size={14}/>}<b>×{n}</b></button>)}</div>
+      <div className="deck-active">
+        <div><h2>{store.active.name}</h2>
+          <span>当前{store.active.sandbox ? '测试' : '标准'}编队 · {store.active.ids.length} 张</span>
+        </div>
+        <div className="deck-actions">
+          <button className="secondary-action" onClick={newTestDeck}><Plus size={16}/>新建测试编队</button>
+          <button className="secondary-action deck-edit" onClick={() => { setDraft([...store.active.ids]); setSandbox(!!store.active.sandbox); setName(store.active.name + ' · 改编'); setTab('编辑'); }}><Pencil size={15}/>编辑卡组</button>
+        </div>
+      </div>
+      <DeckPreview ids={store.active.ids} onCard={onCard}/>
+      <div className="deck-list collection-deck">{Object.entries(activeCounts).sort(([a],[b]) => C[a].cost-C[b].cost).map(([id,n]) =>
+        <button className="deck-line collection-line" data-faction={factionTone(C[id])} key={id} onClick={() => onCard(C[id])}>
+          <CardLabel card={C[id]}/><b>×{n}</b>
+        </button>)}</div>
     </> : <div className="empty-state">
       <h2>暂无启用的编队</h2><p>创建新编队，或从初始模板开始编辑。</p>
       <div className="delete-deck-actions">
@@ -101,21 +161,22 @@ export function DeckBuilder({ store, onCard }) {
         <button className="primary-action enabled" onClick={newTestDeck}>新建测试编队</button>
       </div>
     </div>)}
-    {tab === '编辑' && <div className="builder-preview">
+    {tab === '编辑' && <div className="deck-editor">
       <div>
-        <div className="subheading"><h2>可用卡牌</h2></div>
-        <label className="field">卡池<select value={faction} onChange={e => setFaction(e.target.value)}>
-          {['全部','碧蓝之龙誓约','太阳无影','虔诚祷告','禁忌'].map(f => <option key={f}>{f}</option>)}
-        </select></label>
-        <label className="search-box"><Search size={17}/><input placeholder="搜索卡牌名称" value={search} onChange={e => setSearch(e.target.value)}/></label>
-        <div className="edit-list">{CARDS.filter(c => (!c.faction || !c.generated) && (faction==='全部' || (c.faction||'碧蓝之龙誓约')===faction) && c.name.includes(search.trim())).map(c => <div className="edit-line" key={c.id}>
-          <button className="edit-card-name" onClick={() => onCard(c)}><span className="mini-cost">{c.cost}</span>{c.name}{c.ace && <Crown size={13}/>}</button>
+        <div className="deck-editor-header"><h2>可用卡牌</h2>
+          <label><input type="checkbox" checked={selectedOnly} onChange={e => setSelectedOnly(e.target.checked)}/>只看已选 · {draft.length}/20</label>
+        </div>
+        <CardFilters {...{ search, setSearch, faction, setFaction }}/>
+        <div className="edit-list">{available.map(c => <div className="edit-line collection-line" data-faction={factionTone(c)} key={c.id}>
+          <button className="edit-card-name" onClick={() => onCard(c)}><CardLabel card={c}/></button>
           <button className="small-button" disabled={!tally[c.id]} onClick={() => change(c.id,-1)} aria-label={'移除' + c.name}><Minus size={15}/></button>
           <span className="quantity">{tally[c.id] || 0}</span>
           <button className="small-button" disabled={!canAdd(c.id)} onClick={() => change(c.id,1)} aria-label={'添加' + c.name}><Plus size={15}/></button>
-        </div>)}</div>
+        </div>)}
+        {!available.length && <p className="collection-empty">没有符合条件的卡牌</p>}</div>
       </div>
       <div className="build-summary"><h2>构筑统计</h2>
+        <CostCurve ids={draft}/>
         <div className="stat-row"><span>普通卡</span><strong>{draft.length-aces}{sandbox?'':' / 18'}</strong></div>
         <div className="stat-row"><span>王牌</span><strong>{aces}{sandbox?'':' / 2'}</strong></div>
         <label className="field"><span><input type="checkbox" checked={sandbox} onChange={e => setSandbox(e.target.checked)}/> 测试编队（1 至 20 张）</span></label>
@@ -128,10 +189,11 @@ export function DeckBuilder({ store, onCard }) {
     {tab === '编队' && <div className="team-list">{!store.decks.length && <div className="empty-state">
       <p>暂无编队</p><button className="secondary-action" onClick={newTestDeck}>新建测试编队</button>
     </div>}{store.decks.map(d => <div className="team-entry" key={d.id}>
-      <Layers3 size={22}/><div><strong>{d.name}</strong><p>{isBuiltinDeck(d.id) ? '初始模板' : '本地编队'} · {d.ids.length} 张</p></div>
+      <Thumbnail card={C[d.ids.find(id => C[id].ace) || d.ids[0]]}/>
+      <div><strong>{d.name}</strong><p>{isBuiltinDeck(d.id) ? '初始模板' : d.sandbox ? '测试编队' : '本地编队'} · {d.ids.length} 张</p></div>
       <div className="team-entry-actions">
         <button className="secondary-action" onClick={() => load(d)}>{d.id === store.activeId ? '查看当前' : '启用'}</button>
-        <button className="danger-action" aria-label={'删除' + d.name} onClick={() => setDeleting(d)}><X size={16}/>删除</button>
+        <button className="danger-action" aria-label={'删除' + d.name} onClick={() => setDeleting(d)}><Trash2 size={15}/>删除</button>
       </div>
     </div>)}</div>}
     {deleting && <DeleteDeckDialog deck={deleting} active={deleting.id === store.activeId}

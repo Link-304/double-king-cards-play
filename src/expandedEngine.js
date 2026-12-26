@@ -330,14 +330,38 @@ function resolve(g,id,H,x=5,ctx={}) {
       if(ctx.mode==='2') {H.hit(g,300,'乱流'); g.hero.armor+=300;}
       else {H.hit(g,100,'乱流'); const u=g.board.find(c=>C[c.id].type==='武器'); if(u) u.atk=(u.atk||0)+200;}
       break;
-    case 'prayer0': H.hit(g,50*(x+1)*(x+2),'崇高祷文'); break;
+    case 'prayer0':
+      if (!g.rival) H.hit(g,50*(x+1)*(x+2),'崇高祷文');
+      else for(let i=0;i<(x+1)*(x+2)/2;i++) H.hitUnit(g,pick([null,...g.rival.board],H,g),100,'崇高祷文');
+      break;
     case 'prayer1': e.prayerDiscount=1; e.prayerAdvance=MINUTE; break;
     case 'prayer2': chooseZone(g,H,'balance','deck',c=>isPrayer(c)&&C[c.id].text.includes('〔祷告X〕') &&
       (C[c.id].cost===6 || g.deck.some(d=>d.uid!==c.uid && isPrayer(d) && C[d.id].text.includes('〔祷告X〕') && C[d.id].cost===6-C[c.id].cost))); break;
     case 'prayer3':
       for(const id of g.initialDeck||[]) if(C[id].tribe==='祷文') enqueue(g,id,{freeCard:H.instance(g,id),x:5}); break;
-    case 'prayer4': for(let i=0;i<x+1;i++) H.hit(g,100,'纷争祷文'); break;
-    case 'prayer5': case 'prayer12': case 'prayer25': break; // No enemy minions in the training dummy.
+    case 'prayer4':
+      for(let i=0;i<x+1;i++) H.hitUnit(g,g.rival && pick([null,...g.rival.board],H,g),100,'纷争祷文');
+      break;
+    case 'prayer5': case 'prayer25': {
+      const pool=[...(g.rival?.board || [])];
+      for(let i=0;i<x && pool.length;i++) {
+        const u=pick(pool,H,g);
+        pool.splice(pool.indexOf(u),1);
+        if(id==='prayer25') H.removeUnit(g.rival,u);
+        else {u.silenced=true; u.lifesteal=false; u.barrier=false;}
+      }
+      break;
+    }
+    case 'prayer12':
+      for (const u of [...(g.rival?.board || [])]) H.hitUnit(g,u,x*100,'战争祷文');
+      break;
+    case 'prayer27':
+      for(let i=0;g.rival && i<Math.ceil(x/2) && g.rival.hand.length;i++) {
+        const c=pick(g.rival.hand,H,g);
+        g.rival.hand.splice(g.rival.hand.indexOf(c),1);
+        g.rival.deck.splice(Math.floor(H.random(g)*(g.rival.deck.length+1)),0,c);
+      }
+      break;
     case 'prayer6': g.hero.armor+=200*x; break;
     case 'prayer7': returnDiscard(g,x,H); break;
     case 'prayer8': advancePrayers(g,1,H); break;
@@ -356,7 +380,7 @@ function resolve(g,id,H,x=5,ctx={}) {
       } break;
     }
     case 'prayer10': case 'prayer17':
-    case 'prayer24': case 'prayer27': case 'prayer30':
+    case 'prayer24': case 'prayer30':
     case 'prayer33': case 'prayer34': case 'prayer35': break;
     case 'prayer11': heal(g,x*200,H); break;
     case 'prayer15': {
@@ -365,7 +389,7 @@ function resolve(g,id,H,x=5,ctx={}) {
     }
     case 'prayer20': e.blessing=Math.max(e.blessing,g.time+x*20000); break;
     case 'prayer21':
-      for(const u of g.board.filter(u=>C[u.id].type==='随从' && !witness(u))) u.atk=Math.max(0,(u.atk??C[u.id].atk??0)-x*100);
+      for(const u of [...g.board,...(g.rival?.board||[])].filter(u=>C[u.id].type==='随从' && !witness(u))) u.atk=Math.max(0,(u.atk??C[u.id].atk??0)-x*100);
       break;
     case 'prayer28': e.repeatPrayer=3; break;
     case 'prayer13': {
@@ -583,6 +607,10 @@ export function attackExpanded(g,u,H) {
 }
 // Training has a passive opponent. These events exercise reactive cards explicitly.
 export function enemyTestExpanded(g,event,H) {
+  reactToCard(g,event,H);
+  return g;
+}
+export function reactToCard(g,event,H) {
   const e=state(g);
   const tagged=!!event.witness;
   e.enemyCards++; if(tagged) e.enemyWitness++;
@@ -598,6 +626,7 @@ export function enemyTestExpanded(g,event,H) {
   }
   for(const u of [...g.board]) {
     if(cancelled) break;
+    if(u.silenced) continue;
     if((u.id==='lamp14'||u.id==='lamp19'||u.id==='lamp30'||u.id==='lamp35'||u.id==='lamp40'||u.id==='lamp50') && tagged) {
       if(u.id==='lamp19'||u.id==='lamp30'||u.id==='lamp35') cancelled=true;
       if(u.id==='lamp30') {deploy(g,'lamp5',H);deploy(g,'lamp5',H);}
@@ -610,8 +639,8 @@ export function enemyTestExpanded(g,event,H) {
     if(u.id==='taboo11' && event.type==='随从') {u.hp-=100; H.hit(g,0,'血飞沫'); cancelled=true;}
     if(u.hp!=null && u.hp<=0) leaveExpanded(g,u,H);
   }
-  say(g,H,'模拟敌方'+event.type+'：'+(cancelled?'已反制或移除':'事件已处理'));
-  flushExpanded(g,H); return g;
+  if (!g.duel || cancelled) say(g,H,(g.duel?'敌方':'模拟敌方')+event.type+'：'+(cancelled?'已反制或移除':'事件已处理'));
+  flushExpanded(g,H); return cancelled;
 }
 export function activateExpanded(g,uid,H) {
   const u=getUnit(g,uid); if(!u) return g;

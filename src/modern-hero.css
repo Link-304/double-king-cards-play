@@ -1,0 +1,45 @@
+.modern-hero > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.modern-hero .modern-torso { transform-origin: 88px 164px; }
+.modern-hero .modern-leg-left { transform-origin: 72px 168px; }
+.modern-hero .modern-leg-right { transform-origin: 106px 168px; }
+.modern-hero .modern-free-arm { transform-origin: 59px 111px; }
+.modern-hero .modern-card-arm { transform-origin: 120px 106px; }
+.modern-hero .modern-streamer { transform-origin: 63px 105px; }
+.modern-hero .modern-head { transform-origin: 90px 100px; }
+.modern-hero.running .modern-torso { transform: rotate(5deg); }
+.modern-hero.running .modern-leg-left { transform: rotate(14deg); }
+.modern-hero.running .modern-leg-right { transform: rotate(-14deg); }
+.modern-hero.running .modern-free-arm { transform: rotate(18deg); }
+@keyframes player-run {
+  from { transform: translateY(-10px) rotate(17deg); }
+  to { transform: translateY(0) rotate(-17deg); }
+}
+@keyframes player-step {
+  from { transform: translateY(-12px) rotate(4deg); }
+  to { transform: translateY(0) rotate(-5deg); }
+}
+@keyframes player-rise {
+  from { transform: translateY(2px) rotate(4deg); }
+  to { transform: translateY(-5px) rotate(7deg); }
+}
+@keyframes player-streamer {
+  from { transform: rotate(9deg); }
+  to { transform: rotate(24deg); }
+}
+@keyframes player-breathe {
+  to { transform: translateY(2px) rotate(-1deg); }
+}
+@keyframes player-glow { to { opacity: .46; } }
+@media (prefers-reduced-motion: no-preference) {
+  .modern-hero .modern-aura { animation: player-glow .9s ease-in-out infinite alternate; }
+  .modern-hero:not(.running) .modern-head { animation: player-breathe 1.9s ease-in-out infinite alternate; }
+  .modern-hero:not(.running) .modern-card-arm { animation: player-breathe 1.45s ease-in-out infinite alternate; }
+  .modern-hero.running .modern-torso { animation: player-rise .14s ease-in-out infinite alternate; }
+  .modern-hero.running .modern-leg-left { animation: player-run .28s ease-in-out infinite alternate; }
+  .modern-hero.running .modern-leg-right, .modern-hero.running .modern-free-arm {
+    animation: player-run .28s ease-in-out infinite alternate-reverse;
+  }
+  .modern-hero.running .straight .modern-leg,
+  .modern-hero.running .diagonal .modern-leg { animation-name: player-step; }
+  .modern-hero.running .modern-streamer { animation: player-streamer .18s ease-in-out infinite alternate; }
+}

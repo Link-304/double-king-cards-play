@@ -7,7 +7,6 @@
     linear-gradient(160deg,#e4f5f0,#c4e6e7 68%,#d6eee6);
 }
 .arena-art { object-fit: cover; object-position: center; }
-.court-art { object-fit: fill; }
 .field-actor > img { display: block; width: 100%; height: auto; filter: drop-shadow(0 2px 0 #204b4855); }
 .field-actor .dummy-art { width: 100%; }
 .card-art { object-fit: cover; object-position: center; }

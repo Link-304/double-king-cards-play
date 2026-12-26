@@ -1,10 +1,10 @@
 import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
-import { createBattleField, spawnPosition, validSummon, advanceField, canStrike,
+import { createBattleField, spawnPosition, validSummon, advanceField, canStrike, attackTarget,
   strongestMinion, controlledMinion, aimedAt, dodgePosition } from './battleField.js';
 import {
   onHandExpanded, expandedCost, expandedCanPlay, expandedNeedsX, beginExpanded,
   expandedChoose, expandedNext, tickExpanded, stageExpanded, attackExpanded,
-  leaveExpanded, enemyTestExpanded, activateExpanded,
+  leaveExpanded, enemyTestExpanded, activateExpanded, reactToCard,
 } from './expandedEngine.js';
 
 const STAGE = 60000;
@@ -12,7 +12,7 @@ const ATTACK_INTERVAL = 1500;
 const isDragon = c => !!c && C[c.id]?.type === '随从' && C[c.id]?.tribe === '龙';
 const isMagic = c => !!c && C[c.id]?.type === '法术' && C[c.id]?.tribe === '龙语魔法';
 const dragons = g => g.board.filter(isDragon);
-const helpers = () => ({ random, log, hit, draw, addHand, instance, discard, finish, playTraining });
+const helpers = () => ({ random, log, hit, hitUnit, removeUnit, draw, addHand, instance, discard, finish, playTraining });
 function handEntered(g,c,reason='gain') {
   if (C[c.id].faction || g.ext) onHandExpanded(g,c,helpers(),reason);
 }
@@ -43,10 +43,26 @@ function discard(g, card) {
 function finish(g, result) {
   if (g.status !== 'playing') return;
   g.status = 'ended'; g.result = result; g.pending = null; g.queue = [];
+  if (g.duel) return;
   log(g, result === 'win' ? '木桩已被击败。' : result === 'loss' ? '训练因疲劳或无牌可抽而结束。' : '已手动结束训练。', 'end');
+}
+function hitUnit(g, unit, amount, source) {
+  if (g.status !== 'playing' || !Number.isFinite(amount) || amount <= 0) return;
+  if (!unit) return hit(g,amount,source);
+  if (unit.barrier) { unit.barrier = false; return; }
+  const life = unit.hp ?? C[unit.id].hp ?? unit.durability;
+  if (life == null) return;
+  const damage = Math.min(life,amount);
+  if (unit.durability != null && unit.hp == null) unit.durability = Math.max(0,life-1);
+  else unit.hp = life-damage;
+  g.total += damage;
+  g.damage[source] = (g.damage[source] || 0) + damage;
+  log(g,source+' 对「'+C[unit.id].name+'」造成 '+damage+' 点伤害','damage');
+  if (!(unit.hp ?? unit.durability)) removeUnit(g.rival,unit);
 }
 function hit(g, amount, source) {
   if (g.status !== 'playing' || amount <= 0) return;
+  if (g.rival?.ext?.blessing > g.time) amount = Math.max(0,amount-200);
   const armor = Math.min(g.dummy.armor, amount);
   const hp = Math.min(g.dummy.hp, amount - armor);
   g.dummy.armor -= armor; g.dummy.hp -= hp;
@@ -54,6 +70,7 @@ function hit(g, amount, source) {
   g.damage[source] = (g.damage[source] || 0) + armor + hp;
   g.total += armor + hp;
   log(g, source + ' 造成 ' + (armor + hp) + ' 点伤害', 'damage');
+  if (g.rival) log(g.rival,'受到'+source+'的 '+(armor+hp)+' 点伤害','warning');
   if (!g.dummy.hp) finish(g, 'win');
 }
 function draw(g, bottom = false) {
@@ -127,12 +144,20 @@ function resolveSpell(g, card) {
       if (dragons(g).length) prepend(g, [{ kind: 'vaultSpellChoice' }]);
       ask(g, 'vaultDragon', isDragon); break;
     case 'roar':
-      log(g, '训练木桩固定在场，无法返回牌库。');
+      if (g.rival) {
+        const enemy = g.rival;
+        const unit = enemy.board[Math.floor(random(g)*enemy.board.length)];
+        if (unit) removeUnit(enemy,unit,true);
+      } else log(g, '训练木桩固定在场，无法返回牌库。');
       if (dragons(g).length) ask(g, 'copyDragon', isDragon);
       break;
     case 'breath': {
       const n = g.hand.filter(isDragon).length + dragons(g).length;
-      for (let i = 0; i < n && g.status === 'playing'; i++) hit(g, 100 + bonus, '龙息喷涌');
+      for (let i = 0; i < n && g.status === 'playing'; i++) {
+        const targets = g.rival?.board || [];
+        const target = targets.length ? targets[Math.floor(random(g)*(targets.length+1))] : null;
+        hitUnit(g,target,100+bonus,'龙息喷涌');
+      }
       break;
     }
     case 'dance': {
@@ -216,7 +241,7 @@ export function beginTraining(state, replace = []) {
     shuffle(g, g.deck);
     log(g, '辛达苟萨将两张王牌加入牌库。', 'effect');
   }
-  log(g, '训练开始，进入第 1 费用阶段。', 'effect');
+  log(g, (g.duel ? '对战' : '训练')+'开始，进入第 1 费用阶段。', 'effect');
   return g;
 }
 export function cardCost(g, card) {
@@ -246,6 +271,12 @@ export function playTraining(state, uid, position = null, opts = {}) {
   g.mana -= cardCost(g, c);
   g.hand = g.hand.filter(x => x.uid !== uid);
   log(g, '使用「' + C[c.id].name + '」', 'effect');
+  if (g.rival) {
+    const def = C[c.id];
+    log(g.rival,'对手使用「'+def.name+'」','effect');
+    const cancelled = reactToCard(g.rival, { type:def.type, ace:def.ace, witness:c.witness ?? def.witness }, helpers());
+    if (cancelled) { discard(g,c); log(g,'「'+def.name+'」被反制。','warning'); return g; }
+  }
   if (C[c.id].faction) {
     beginExpanded(g,c,helpers(),{...opts,position});
   } else if (isDragon(c)) {
@@ -298,21 +329,33 @@ export function exciteOrder(state) {
 export function simulateDeath(state, uid) {
   if (state.status !== 'playing' || state.pending) return state;
   const g = structuredClone(state);
-  const index = g.board.findIndex(c => c.uid === uid);
-  if (index < 0) return state;
-  if (C[g.board[index].id].faction) {
-    leaveExpanded(g,g.board[index],helpers()); tickExpanded(g,helpers()); return g;
-  }
-  const [unit] = g.board.splice(index, 1);
-  if (isDragon(unit)) g.deadDragons.push(unit.id);
-  discard(g, unit);
-  log(g, '模拟「' + C[unit.id].name + '」死亡。', 'warning');
+  const unit = g.board.find(c => c.uid === uid);
+  if (!unit) return state;
+  removeUnit(g,unit);
   return g;
 }
+function removeUnit(g, unit, returnToDeck = false) {
+  const index = g.board.indexOf(unit);
+  if (index < 0) return;
+  if (g.field.syncUid === unit.uid) g.field.syncUid = null;
+  if (returnToDeck) {
+    g.board.splice(index,1);
+    g.deck.splice(Math.floor(random(g)*(g.deck.length+1)),0,instance(g,unit.id,{temporary:unit.temporary}));
+    log(g,'「'+C[unit.id].name+'」返回牌库。','warning');
+    return;
+  }
+  if (C[unit.id].faction && !unit.silenced) {
+    leaveExpanded(g,unit,helpers()); tickExpanded(g,helpers()); return;
+  }
+  g.board.splice(index,1);
+  if (isDragon(unit)) g.deadDragons.push(unit.id);
+  discard(g, unit);
+  log(g, (g.duel ? '' : '模拟')+'「' + C[unit.id].name + '」死亡。', 'warning');
+}
 function strikeUnit(g, unit) {
-  if (unit.id === 'taboo3') attackExpanded(g,unit,helpers());
-  hit(g, unit.atk ?? C[unit.id].atk, C[unit.id].name);
-  if (C[unit.id].faction && unit.id !== 'taboo3') attackExpanded(g,unit,helpers());
+  if (!unit.silenced && unit.id === 'taboo3') attackExpanded(g,unit,helpers());
+  hitUnit(g, attackTarget(g,unit), unit.atk ?? C[unit.id].atk, C[unit.id].name);
+  if (!unit.silenced && C[unit.id].faction && unit.id !== 'taboo3') attackExpanded(g,unit,helpers());
 }
 export function toggleSync(state) {
   if (state.status !== 'playing' || state.pending) return state;
@@ -321,7 +364,8 @@ export function toggleSync(state) {
   const g = structuredClone(state);
   g.field.syncUid = target?.uid ?? null;
   g.field.input = { x: 0, y: 0 }; g.field.destination = null;
-  g.field.manualAttackAt = g.time; g.field.dodgeAt = g.time;
+  if (!g.duel) { g.field.manualAttackAt = g.time; g.field.dodgeAt = g.time; }
+  else if (target) g.field.manualAttackAt = Math.max(g.field.manualAttackAt,target.nextAttack ?? 0);
   g.field.action = null;
   if (current) {
     const unit = g.board.find(u => u.uid === current.uid);
@@ -342,7 +386,7 @@ export function syncAction(state, action) {
   const aim = g.field.aim || { x: 1, y: 0 }, from = { ...u.pos };
   g.field[key] = g.time + (action === 'attack' ? ATTACK_INTERVAL : 2000);
   if (action === 'dodge') u.pos = dodgePosition(u.pos, aim, g.field.opponent);
-  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,g.field.opponent,C[u.id].cost)) strikeUnit(g,u);
+  else if (((u.atk ?? C[u.id].atk ?? 0) > 0 || u.id === 'taboo2') && aimedAt(u.pos,aim,attackTarget(g,u)?.pos ?? g.field.opponent,C[u.id].cost)) strikeUnit(g,u);
   g.field.action = { kind: action, uid: u.uid, from, aim: { ...aim }, cost: C[u.id].cost, until: g.time + 300 };
   return g;
 }
@@ -358,8 +402,9 @@ export function advanceTraining(state, ms) {
     g.time = next;
     if (g.nextStage === next) {
       g.stage++; g.maxMana = Math.min(10, g.maxMana + 1); g.mana = g.maxMana;
-      g.nextStage += STAGE; g.dragonPlays = 0; g.dummy.armor += 500;
-      log(g, '第 ' + g.stage + ' 阶段，木桩获得 500 护盾。', 'effect');
+      g.nextStage += STAGE; g.dragonPlays = 0;
+      if (!g.duel) g.dummy.armor += 500;
+      log(g, '第 ' + g.stage + (g.duel ? ' 阶段，费用刷新。' : ' 阶段，木桩获得 500 护盾。'), 'effect');
       draw(g, g.orderArmed); g.orderArmed = false;
       stageExpanded(g,helpers());
     }

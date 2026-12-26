@@ -155,7 +155,7 @@ input::placeholder, textarea::placeholder { color: #587887; }
 .game-layout { grid-template-columns: minmax(0,1fr) minmax(245px,290px); gap: 12px; }
 .battle-main { gap: 9px; }
 .battlefield {
-  isolation: isolate; border: 2px solid #38899a; border-radius: 7px; background: #74c8bb;
+  isolation: isolate; border: 2px solid #38899a; border-radius: 7px;
   box-shadow: 0 3px 0 #72a8b2, 0 7px 16px #32788a24;
 }
 .battle-hud { background: linear-gradient(#e7fff3,#c4eee8); border-color: #55a99d; padding: 8px 10px; }
@@ -167,7 +167,6 @@ input::placeholder, textarea::placeholder { color: #587887; }
 .health-track i { background: linear-gradient(90deg,#20a96e,#8de56c); }
 .enemy-hud .health-track i { background: linear-gradient(90deg,#e9832e,#ffc351); }
 .battle-clock { color: #8a4e0a; }
-.court { background: #68bcae; }
 .battle-controls, .battle-piles { background: linear-gradient(#f2fcf6,#d7efeb); border-color: #85b9bd; }
 .field-hint, .battle-piles > span, .battle-tools summary { color: #365f70; }
 .placement-hint { color: #94520b; }

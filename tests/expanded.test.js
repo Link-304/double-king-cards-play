@@ -20,6 +20,10 @@ test('文档牌表及自由测试编队合法',()=>{
   assert.equal(validateTestDeck(['taboo5','taboo5','taboo0']),'');
   assert.ok(validateTestDeck(['taboo5','taboo5','taboo5']));
 });
+test('启迪教皇的描述止于随从加攻效果，不附带预设牌表',()=>{
+  const pope=CARDS.find(c=>c.id==='prayer35');
+  assert.match(pope.text,/自己场上的祷告随从获得等于HP数值的ATK。$/);
+});
 test('祷告按费用刷新延迟结算',()=>{
   let g=game(['prayer6','prayer11','prayer18','prayer4','prayer5','prayer7']);
   const uid=put(g,'prayer6'); g=playTraining(g,uid);
