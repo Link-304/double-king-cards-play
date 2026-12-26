@@ -1,4 +1,5 @@
 import React from 'react';
+import { knightView } from './actorFacing.js';
 
 export const artUrl = name => `${import.meta.env.BASE_URL}art/${name}.png`;
 
@@ -14,8 +15,9 @@ export function Crest({ size = 42 }) {
 export function ArenaArt() {
   return <Sprite name="arena-lobby" className="arena-art"/>;
 }
-export function HeroSprite() {
-  return <Sprite name="knight-blue" className="hero-sprite"/>;
+export function HeroSprite({ facing = 0 }) {
+  const view = knightView(facing);
+  return <span className={`hero-view ${view.flip ? 'mirrored' : ''}`}><Sprite name={view.name} className="hero-sprite"/></span>;
 }
 export function DragonSprite() {
   return <Sprite name="dragon-blue" className="dragon-sprite"/>;

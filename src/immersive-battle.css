@@ -35,6 +35,14 @@
 .immersive-game .field-actor { width: clamp(32px, 6%, 100px); }
 .immersive-game .dummy-actor { width: clamp(38px, 7%, 112px); }
 .immersive-game .dragon-actor { width: clamp(28px, 4.8%, 76px); }
+.hero-view, .actor-sprite { display: block; width: 100%; }
+.hero-view > img, .actor-sprite > img, .actor-sprite > svg { display: block; width: 100%; height: auto; }
+.hero-view.mirrored, .actor-sprite.mirrored { transform: scaleX(-1); }
+.field-actor .facing-marker {
+  position: absolute; left: 50%; bottom: -14px; width: 17px; height: 17px;
+  fill: #fff1b3; stroke: #25536b; stroke-width: 1.5px; pointer-events: none;
+}
+.dummy-actor .facing-marker { fill: #ffb46a; }
 .immersive-game .battle-hud {
   position: static; display: contents;
 }

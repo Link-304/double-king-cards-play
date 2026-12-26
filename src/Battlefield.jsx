@@ -1,15 +1,33 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Crown, Layers3, Shield, Sparkles, Swords, Target, Timer, X } from './pixelIcons.jsx';
 import { CARD_BY_ID as C } from './cards.js';
 import { createBattleField, validSummon, FIELD_WIDTH, FIELD_HEIGHT, SUMMON_RANGE } from './battleField.js';
 import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.jsx';
 import { clientToField } from './fieldViewport.js';
+import { facingFromDelta } from './actorFacing.js';
 
 function Court() {
   return <img className="court-art pixel-sprite" src={artUrl('court-maple')} alt="" aria-hidden="true" draggable="false"/>;
 }
 function positionStyle(p) {
   return { left: (p.x/FIELD_WIDTH*100) + '%', top: (p.y/FIELD_HEIGHT*100) + '%', '--actor-layer': Math.round(p.y/10)+2 };
+}
+function FieldActor({ pos, initialFacing = 0, className, label, children }) {
+  const previous = useRef(pos);
+  const [facing, setFacing] = useState(initialFacing);
+  useLayoutEffect(() => {
+    const dx = pos.x - previous.current.x, dy = pos.y - previous.current.y;
+    previous.current = { x: pos.x, y: pos.y };
+    setFacing(f => facingFromDelta(dx, dy, f));
+  }, [pos.x, pos.y]);
+  const flip = facing >= 3 && facing <= 5;
+  return <div className={`field-actor ${className}`} style={positionStyle(pos)}>
+    <span className="actor-label">{label}</span>
+    {typeof children === 'function' ? children(facing) : <span className={`actor-sprite ${flip ? 'mirrored' : ''}`}>{children}</span>}
+    <i/><svg className="facing-marker" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: `translateX(-50%) rotate(${facing * 45}deg)` }}>
+      <path d="M3 5 L17 10 L3 15 L7 10 Z"/>
+    </svg>
+  </div>;
 }
 export function Battlefield({ game, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onCard }) {
   const [pointer, setPointer] = useState(null);
@@ -41,11 +59,11 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
         <circle cx={field.hero.x} cy={field.hero.y} r={SUMMON_RANGE} fill="#d8eaa51c" stroke="#e5d08c" strokeWidth="3" strokeDasharray="10 8"/>
         {pointer && <circle cx={pointer.x} cy={pointer.y} r="22" fill={valid ? '#8be5af66' : '#e0776666'} stroke={valid ? '#a2e7b1' : '#ed9279'} strokeWidth="3"/>}
       </svg>}
-      <div className="field-actor hero-actor" style={positionStyle(field.hero)}><span className="actor-label">己方</span><HeroSprite/><i/></div>
-      <div className="field-actor dummy-actor" style={positionStyle(field.opponent)}><span className="actor-label">木桩</span><DummyArt/><i/></div>
-      {game?.board.map(u => <div className="field-actor dragon-actor" key={u.uid} style={positionStyle(u.pos || field.hero)}>
-        <span className="actor-label">{C[u.id].name}</span>{C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}<i/>
-      </div>)}
+      <FieldActor className="hero-actor" pos={field.hero} label="己方">{facing => <HeroSprite facing={facing}/>}</FieldActor>
+      <FieldActor className="dummy-actor" pos={field.opponent} initialFacing={4} label="木桩"><DummyArt/></FieldActor>
+      {game?.board.map(u => <FieldActor className="dragon-actor" key={u.uid} pos={u.pos || field.hero} label={C[u.id].name}>
+        {C[u.id].faction ? <FactionArt card={C[u.id]}/> : <DragonSprite/>}
+      </FieldActor>)}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div></div>
     <div className="battle-controls">
