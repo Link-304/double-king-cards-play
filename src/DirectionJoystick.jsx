@@ -28,10 +28,11 @@ export function DirectionJoystick({ disabled, onChange }) {
     setVector(neutral);
     onChange(0, 0);
   }
-  return <div className={`direction-joystick ${disabled ? 'disabled' : ''}`} role="group" aria-label="移动方向轮盘">
+  return <div className={`direction-joystick ${disabled ? 'disabled' : ''}`} role="group" aria-label="移动方向轮盘" title="拖动移动" aria-disabled={disabled}>
     <div className="joystick-pad" onPointerDown={e => {
       if (disabled || pointer.current !== null || e.button !== 0) return;
       e.preventDefault();
+      e.stopPropagation();
       pointer.current = e.pointerId;
       e.currentTarget.setPointerCapture(e.pointerId);
       move(e);
@@ -39,6 +40,5 @@ export function DirectionJoystick({ disabled, onChange }) {
       <span className="joystick-arrows" aria-hidden="true"><i>▲</i><i>▶</i><i>▼</i><i>◀</i></span>
       <span className="joystick-knob" style={{ transform: `translate(calc(-50% + ${vector.offsetX}px), calc(-50% + ${vector.offsetY}px))` }}/>
     </div>
-    <small>拖动移动</small>
   </div>;
 }

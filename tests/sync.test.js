@@ -42,11 +42,8 @@ test('sync moves only the selected minion, attacks in aim direction and dodges w
   g.board=g.board.filter(u=>u.uid==='b');
   const total = g.total;
   g = syncAction(g,'attack');
-  assert.equal(g.total,total);
-  g=advanceTraining(g,4999);
-  assert.equal(g.total,total);
-  g=advanceTraining(g,1);
   assert.equal(g.total,total+200);
+  assert.equal(g.board[0].windup,undefined);
   assert.equal(syncAction(g,'attack'),g);
   const pos = {...g.board.find(u=>u.uid==='b').pos};
   g = syncAction(g,'dodge');

@@ -1,6 +1,6 @@
 import { CARD_BY_ID as C, validateDeck, validateTestDeck } from './cards.js';
 import { canPayWounds, crew, enemies, isSite, progress } from './mechanics.js';
-import { canAttack, knockback, finishAttack, startAttack, WEAPON_INTERVAL } from './combat.js';
+import { canAttack, knockback, finishAttack, startAttack, syncStrike, WEAPON_INTERVAL } from './combat.js';
 import { spendWounds, woundDamage } from './seaEffects.js';
 import { createBattleField, spawnPosition, validSummon, advanceField, canStrike, attackTarget,
   strongestMinion, controlledMinion, dodgePosition } from './battleField.js';
@@ -14,7 +14,7 @@ const STAGE = 60000;
 const isDragon = c => !!c && C[c.id]?.type === '随从' && C[c.id]?.tribe === '龙';
 const isMagic = c => !!c && C[c.id]?.type === '法术' && C[c.id]?.tribe === '龙语魔法';
 const dragons = g => g.board.filter(isDragon);
-const helpers = () => ({ enqueue, random, shuffle, log, hit, hitUnit, startAttack, removeUnit, removeEnemy, draw, addHand, instance, discard, finish, playTraining });
+const helpers = () => ({ enqueue, random, shuffle, log, hit, hitUnit, startAttack:forcedAttack, removeUnit, removeEnemy, draw, addHand, instance, discard, finish, playTraining });
 function handEntered(g,c,reason='gain') {
   if (C[c.id].faction || g.ext) onHandExpanded(g,c,helpers(),reason);
 }
@@ -428,6 +428,11 @@ function strikeUnit(g, unit, target=attackTarget(g,unit)??g.dummy) {
   if (!unit.silenced && g.progress) setAttack(g,unit,helpers(),target,dealt);
   if (!unit.silenced && C[unit.id].faction && unit.id !== 'taboo3') attackExpanded(g,unit,helpers());
 }
+function forcedAttack(g,u,target) {
+  return g.field.syncUid===u.uid
+    ? syncStrike(g,u,target,'forced',strikeUnit)
+    : startAttack(g,u,target);
+}
 export function toggleSync(state) {
   if (state.status !== 'playing' || state.pending) return state;
   const current = controlledMinion(state), target = current ? null : strongestMinion(state);
@@ -436,8 +441,11 @@ export function toggleSync(state) {
   g.field.syncUid = target?.uid ?? null;
   g.field.input = { x: 0, y: 0 }; g.field.destination = null;
   g.field.action = null;
-  if (target && !target.pos) {
-    g.board.find(u => u.uid === target.uid).pos = spawnPosition(g);
+  if (target) {
+    const unit=controlledMinion(g);
+    unit.pos ??= spawnPosition(g);
+    // Taking control cancels an unfinished swing, never a completed swing's cooldown.
+    delete unit.windup;
   }
   log(g, current ? '同步结束。' : '已同步「' + C[target.id].name + '」。', 'effect');
   return g;
@@ -450,7 +458,9 @@ export function syncAction(state, action) {
   const g = structuredClone(state), u = controlledMinion(g);
   const aim = g.field.aim || { x: 1, y: 0 }, from = { ...u.pos };
   if (action==='attack') {
-    return startAttack(g,u,attackTarget(g,u)??g.dummy,'manual') ? g : state;
+    if (!syncStrike(g,u,attackTarget(g,u)??g.dummy,'manual',strikeUnit)) return state;
+    if (g.rival?.ext) flushExpanded(g.rival,helpers());
+    return g;
   }
   g.field.dodgeAt=g.time+2000;
   u.pos = dodgePosition(u.pos, aim, g.field.opponent);

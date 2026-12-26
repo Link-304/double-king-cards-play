@@ -6,7 +6,6 @@ import { activationCost, canPayWounds, requiredDao, woundLabel } from './mechani
 import { expandedCanPlay } from './expandedEngine.js';
 import { CardArt } from './art.jsx';
 import { Battlefield, BattlePiles } from './Battlefield.jsx';
-import { DirectionJoystick } from './DirectionJoystick.jsx';
 import { setFieldInput, setFieldCommand, validSummon } from './battleField.js';
 import {
   createTraining, beginTraining, playTraining, advanceTraining, chooseTraining,
@@ -170,7 +169,7 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
     {game.waiting && <div className="result-banner" role="status">等待对手选择 · {game.choiceSeconds} 秒</div>}
     <div className="game-layout">
       <div className="battle-main">
-        <Battlefield game={game} opponent={room?.opponent} timeLabel={clock(game.nextStage-game.time)} placing={placing} paused={paused}
+        <Battlefield game={game} opponent={room?.opponent} timeLabel={clock(game.nextStage-game.time)} placing={placing} paused={paused} onMove={moveStick}
           onSync={() => {
             keys.current.clear(); stick.current = { x: 0, y: 0 }; setPlacing(null);
             dispatch({type:'sync'});
@@ -231,7 +230,6 @@ export function TrainingArena({ store, onCard, room, send, leave }) {
         </div>
         </Battlefield>
         <BattleProgress game={game}/>
-        <DirectionJoystick disabled={paused || ended || !!game.pending} onChange={moveStick}/>
       </div>
       <aside className={`panel battle-hand-panel hand-${handMode}`}>
           <div className="hand-heading"><strong><GalleryHorizontalEnd size={15}/>手牌 <b>{game.hand.length}</b></strong>

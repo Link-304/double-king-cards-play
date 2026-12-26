@@ -1,3 +1,4 @@
+import { DirectionJoystick } from './DirectionJoystick.jsx';
 import { attackPhase, canAttack } from './combat.js';
 import { woundLabel } from './mechanics.js';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -67,7 +68,7 @@ function FighterHud({ name, enemy = false, hp, max, armor, dummy = false, hand, 
     </div>
   </div>;
 }
-export function Battlefield({ children, game, opponent, timeLabel = '01:00', placing = null, onFieldClick, onCancel, onCommand, onSync, onSyncAction, paused = false }) {
+export function Battlefield({ children, game, opponent, timeLabel = '01:00', placing = null, onMove, onFieldClick, onCancel, onCommand, onSync, onSyncAction, paused = false }) {
   const [pointer, setPointer] = useState(null);
   const field = game?.field || createBattleField();
   const ended = game?.status === 'ended';
@@ -120,6 +121,7 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
       {game?.board.map(u => <FieldActor className={`dragon-actor ${controlled?.uid === u.uid ? 'synced-actor' : ''}`} key={u.uid} unit={u} time={game.time} pos={u.pos || field.hero} label={(controlled?.uid === u.uid ? '同步 · ' : '') + C[u.id].name + (u.barrier ? ' · 屏障' : '') + woundLabel(u)}>
         {C[u.id].faction ? <FactionArt card={C[u.id]} field/> : <DragonSprite/>}
       </FieldActor>)}
+      {game && <DirectionJoystick disabled={inactive || !!placing} onChange={onMove}/>}
       {lastHit && game.time-lastHit.time < 1000 && <div className="field-hit" key={lastHit.id} style={positionStyle(field.opponent)}>{lastHit.text}</div>}
     </div></div>
     <div className={game ? 'battle-dock' : undefined}>
@@ -129,7 +131,7 @@ export function Battlefield({ children, game, opponent, timeLabel = '01:00', pla
       <div className="command-buttons">
         <button className={controlled ? 'active' : ''} aria-pressed={!!controlled} disabled={inactive || !canSync} onClick={onSync}><Link2 size={16}/>{controlled ? '退出同步' : '同步'}</button>
         {controlled ? <>
-          <button disabled={inactive || !!phase || !canAttack(game,controlled)} onClick={() => onSyncAction?.('attack')} title="蓄力 5 秒后判定，随后冷却 5 秒">
+          <button disabled={inactive || !!phase || !canAttack(game,controlled)} onClick={() => onSyncAction?.('attack')} title="立即攻击当前扇形范围，随后冷却 5 秒">
             <Swords size={16}/>{phase ? phase.name+' '+Math.ceil((phase.until-game.time)/1000)+'秒' : '攻击'}
           </button>
           <button disabled={inactive || !!dodgeWait} onClick={() => onSyncAction?.('dodge')}><Shield size={16}/>闪避{dodgeWait > 0 && ` ${Math.ceil(dodgeWait/1000)}秒`}</button>

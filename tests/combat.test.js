@@ -46,35 +46,66 @@ test('首次自动命中在第 5 秒，冷却结束后重新蓄力，第 15 秒�
   assert.equal(phase(),'冷却');
   assert.equal(advanceTraining(ready(),15000).total,200);
 });
-test('切换同步、强制攻击、费用刷新和手动攻击都不能提前结算或跳过冷却',()=>{
+test('同步按下立即命中，切换同步、强制攻击和费用刷新都不能跳过 5 秒冷却',()=>{
   let g=toggleSync(ready());
   g.nextStage=2000;
   g=syncAction(g,'attack');
-  assert.equal(g.board[0].windup.until,5000);
+  assert.equal(g.total,100);
+  assert.equal(g.board[0].windup,undefined);
+  assert.equal(g.board[0].cooldownUntil,5000);
   g=advanceTraining(g,3000);
   assert.equal(g.stage,2);
   g=toggleSync(toggleSync(g));
   assert.equal(syncAction(g,'attack'),g);
   assert.equal(startAttack(g,g.board[0],g.dummy),false);
-  g=advanceTraining(g,2000);
-  assert.equal(g.total,100);
-  assert.equal(g.board[0].cooldownUntil,10000);
-  g=toggleSync(toggleSync(g));
-  g=advanceTraining(g,4999);
+  g=advanceTraining(g,1999);
   assert.equal(syncAction(g,'attack'),g);
-  assert.equal(startAttack(g,g.board[0],g.dummy),false);
+  assert.equal(g.total,100);
   g=advanceTraining(g,1);
   g=syncAction(g,'attack');
+  assert.equal(g.total,200);
+  assert.equal(g.board[0].cooldownUntil,10000);
+});
+test('同步期间刺刀冲锋立即攻击，传令与手动攻击共用冷却',()=>{
+  let g=toggleSync(play(ready(),'mouseCharge'));
+  g.progress.mouse.queue=['draw'];
+  g=play(g,'mouseEgg');
+  assert.equal(g.total,100);
+  assert.equal(g.board[0].windup,undefined);
+  assert.equal(g.board[0].cooldownUntil,5000);
+  assert.equal(syncAction(g,'attack'),g);
+});
+test('接管将要完成蓄力的随从不会自动出手，退出后恢复自动蓄力',()=>{
+  let g=advanceTraining(ready(),4999);
+  assert.equal(g.board[0].windup.until,5000);
+  g=toggleSync(g);
+  assert.equal(g.board[0].windup,undefined);
+  g=advanceTraining(g,1);
+  assert.equal(g.total,0);
+  g=syncAction(g,'attack');
+  assert.equal(g.total,100);
+  g=advanceTraining(toggleSync(g),5000);
   assert.equal(g.board[0].windup.until,15000);
+  assert.equal(advanceTraining(g,4999).total,100);
   assert.equal(advanceTraining(g,5000).total,200);
 });
+test('接管后不保留已中止的自动攻击，其他随从照常蓄力',()=>{
+  let g=ready();
+  g.board.push({...g.board[0],uid:'second',pos:{x:405,y:320}});
+  g=toggleSync(advanceTraining(g,3000));
+  assert.equal(g.board[1].windup.until,5000);
+  assert.equal(g.board[0].windup,undefined);
+  g=advanceTraining(g,2000);
+  assert.equal(g.total,100);
+  assert.equal(g.board[0].cooldownUntil,undefined);
+});
 test('落空不产生受击、攻击后传令或伤害，仍冷却 5 秒；移除攻击者会中止蓄力',()=>{
-  let g=syncAction(toggleSync(ready()),'attack');
+  let g=toggleSync(ready());
   g.field.opponent.x=810;
-  g=advanceTraining(g,5000);
+  g=syncAction(g,'attack');
   assert.equal(g.total,0);
   assert.equal(g.field.opponent.x,810);
-  assert.equal(g.board[0].cooldownUntil,10000);
+  assert.equal(g.board[0].cooldownUntil,5000);
   assert.ok(!g.progress?.mouse?.triggered);
   g=advanceTraining(ready(),4999);
   g=simulateDeath(g,g.board[0].uid);
@@ -98,7 +129,7 @@ test('击退取受击者攻击力，沿远离攻击者的方向位移，边界�
   }
   assert.equal(play(g,'rage').field.opponent.x,460);
 });
-test('联机两方同 UID 时命中正确的随从，双方视图同步位移、蓄力和冷却',()=>{
+test('联机两方同 UID 时命中正确的随从，双方视图立即同步位移和冷却',()=>{
   const d=createDuel([TEMPLATE_DECK,TEMPLATE_DECK]);
   for(const seat of [0,1]) {
     duelAction(d,seat,{type:'ready',replace:[]});
@@ -107,15 +138,15 @@ test('联机两方同 UID 时命中正确的随从，双方视图同步位移、
   }
   for (const seat of [0,1]) duelAction(d,seat,{type:'sync'});
   assert.ok(duelAction(d,0,{type:'action',action:'attack'}));
-  tickDuel(d,4999);
-  assert.equal(duelView(d,1).enemyBoard[0].windup.until,5000);
-  assert.equal(d.players[1].board[0].hp,500);
-  tickDuel(d,1);
+  assert.equal(duelView(d,1).enemyBoard[0].windup,undefined);
+  assert.equal(duelAction(d,0,{type:'action',action:'attack'}),false);
   assert.equal(d.players[0].board[0].hp,500);
   assert.equal(d.players[1].board[0].hp,400);
   assert.equal(d.players[1].board[0].pos.x,520);
   assert.deepEqual(duelView(d,0).enemyBoard[0].pos,duelView(d,1).board[0].pos);
-  assert.equal(duelView(d,1).enemyBoard[0].cooldownUntil,10000);
+  assert.equal(duelView(d,1).enemyBoard[0].cooldownUntil,5000);
+  tickDuel(d,4999);
+  assert.equal(duelAction(d,0,{type:'action',action:'attack'}),false);
 });
 test('已锁定主战者后对手部署守护，攻击落空并进入冷却',()=>{
   const g=ready();

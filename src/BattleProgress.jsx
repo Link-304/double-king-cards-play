@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Activity, ChevronDown } from 'lucide-react';
 import { CARD_BY_ID as C } from './cards.js';
 import { orderLabels } from './mouseEffects.js';
 import { wounds } from './mechanics.js';
 
+const compactScreen = '(max-height: 590px), (max-width: 810px)';
+
 export function BattleProgress({game}) {
-  const [open, setOpen] = useState(() => !window.matchMedia('(max-height: 590px), (max-width: 810px)').matches);
+  const [open, setOpen] = useState(() => !window.matchMedia(compactScreen).matches);
+  useEffect(() => {
+    const media = window.matchMedia(compactScreen);
+    const collapse = () => { if (media.matches) setOpen(false); };
+    media.addEventListener('change', collapse);
+    return () => media.removeEventListener('change', collapse);
+  }, []);
   const p = game.progress || {}, ext = game.ext;
   const cards = [...game.hand, ...game.deck, ...game.discard, ...game.board];
   const pools = new Set(cards.map(c => C[c.id].pool));

@@ -18,10 +18,22 @@ export function canAttack(g,u) {
       g.board.some(v=>v!==u && C[v.id].tribe?.includes('崇岩')));
 }
 
+function available(g,u) {
+  return !!u.pos && g.board.includes(u) && canAttack(g,u) && !u.windup && !(u.cooldownUntil>g.time);
+}
+
+// Synchronized followers resolve immediately. Only a button press uses the
+// aim sector. A card-driven attack still has to reach its specified target.
+export function syncStrike(g,u,target,mode,strike) {
+  if (g.field.syncUid!==u.uid || !available(g,u)) return false;
+  resolveAttack(g,u,target,mode,strike);
+  return true;
+}
+
 // Keep only the seat and id, never an object reference to a rival's state.
 // Both seats generate their own unit ids, so the id alone is insufficient.
 export function startAttack(g,u,target,mode='forced') {
-  if (!u.pos || !g.board.includes(u) || !canAttack(g,u) || u.windup || u.cooldownUntil>g.time) return false;
+  if (g.field.syncUid===u.uid || !available(g,u)) return false;
   u.windup={
     mode, until:g.time+WINDUP_MS,
     own:target===g.hero || g.board.includes(target),
@@ -33,22 +45,24 @@ export function finishAttack(g,u,strike) {
   const attack=u.windup;
   if (!attack || attack.until>g.time) return;
   delete u.windup;
-  u.cooldownUntil=g.time+COOLDOWN_MS;
-  if (!canAttack(g,u)) return;
   const target=attack.uid==null ? (attack.own?g.hero:g.dummy) :
     (attack.own?g.board:enemies(g)).find(c=>c.uid===attack.uid);
-  if (!target) return;
+  resolveAttack(g,u,target,attack.mode,strike);
+}
+function resolveAttack(g,u,target,mode,strike) {
+  u.cooldownUntil=g.time+COOLDOWN_MS;
+  if (!target || !canAttack(g,u)) return;
   const pos=position(g,target);
   if (!pos) return;
-  const manual=attack.mode==='manual';
-  if (manual && g.field.syncUid===u.uid) {
+  const manual=mode==='manual';
+  if (manual) {
     g.field.action={kind:'attack',uid:u.uid,from:{...u.pos},aim:{...g.field.aim},cost:C[u.id].cost,until:g.time+300};
   }
   const reaches=manual ? aimedAt(u.pos,g.field.aim,pos,C[u.id].cost) : distance(u.pos,pos)<=ATTACK_RANGE;
   if (!reaches) return;
   if (target===g.dummy && !C[u.id].neutral &&
       enemies(g).some(c=>!c.silenced && C[c.id].text.includes('主战者守护'))) return;
-  if (!attack.own && target.uid && attack.mode!=='forced') {
+  if (target.uid && !g.board.includes(target) && mode!=='forced') {
     const defender=attackTarget(g,u);
     if (defender && defender!==target && !defender.silenced && C[defender.id].text.includes('随从守护')) return;
   }
