@@ -824,3 +824,71 @@ const cards={
   kalecgos:['violet','dragon'],
 };
 for(const [id,[palette,subject]] of Object.entries(cards)) save('card-'+id,poster(id,palette,subject),3);
+
+// Maple flooring, painted lanes and regulation-style court markings.
+function basketballCourt() {
+  const a = new Raster(1200, 600);
+  a.rect(0, 0, 1200, 600, '#244b70');
+  for (let y = 0; y < 600; y++) for (let x = 0; x < 1200; x++) {
+    const glow = Math.max(0, 1 - Math.hypot((x-600)/800, (y-210)/500));
+    a.dot(x,y,mix('#244b70','#396b8a',glow*.65));
+  }
+  for (let row=0; row<34; row++) {
+    const y=24+row*16;
+    for (let x=24-(row%3)*58; x<1176; x+=174) {
+      const left=Math.max(24,x), right=Math.min(1176,x+174);
+      if (right<=left) continue;
+      const shade=.20+random()*.34;
+      const base=mix('#b97735','#f2c77b',shade+.23);
+      a.rect(left,y,right-left,16,base);
+      a.line(left,y,right-1,y,mix(base,'#ffe3a1',.46));
+      a.line(left,y,left,y+15,mix(base,'#855126',.40));
+      for (let k=0;k<6;k++) {
+        const xx=left+Math.floor(random()*Math.max(1,right-left-12));
+        const yy=y+2+Math.floor(random()*12);
+        a.line(xx,yy,Math.min(right-2,xx+5+Math.floor(random()*35)),yy,
+          mix(base,k%2?'#f5d38e':'#9e642c',.20));
+      }
+    }
+  }
+  // Blue painted key areas retain a subtle plank pattern.
+  for (const side of [0,1]) {
+    const mx=x=>side?1199-x:x;
+    for (let y=210;y<=390;y++) for(let x=34;x<=200;x++) {
+      let c=mix('#326b8b','#4a89a1',.28+((y-210)%16)/80);
+      if((y-210)%16===0) c=mix(c,'#204d70',.30);
+      a.dot(mx(x),y,c);
+    }
+  }
+  const white='#fff1d1', edge='#90602e';
+  function outline(points,color,width=3) {
+    for(let i=0;i<points.length;i++) a.line(...points[i],...points[(i+1)%points.length],color,width);
+  }
+  function arc(cx,cy,r,start,end,color,width=3) {
+    let prev=null;
+    for(let i=0;i<=180;i++){
+      const t=start+(end-start)*i/180, p=[cx+Math.cos(t)*r,cy+Math.sin(t)*r];
+      if(prev) a.line(...prev,...p,color,width);
+      prev=p;
+    }
+  }
+  outline([[32,32],[1166,32],[1166,566],[32,566]],white,3);
+  a.line(599,33,599,566,white,3);
+  a.ellipse(600,300,62,62,'#396f8b');
+  arc(600,300,64,0,Math.PI*2,white);
+  arc(600,300,48,0,Math.PI*2,'#81abb7',2);
+  a.poly([[600,279],[615,300],[600,321],[585,300]],'#e1b974');
+  for(const side of [0,1]){
+    const mx=x=>side?1199-x:x;
+    outline([[mx(34),210],[mx(200),210],[mx(200),390],[mx(34),390]],white);
+    arc(mx(200),300,70,0,Math.PI*2,white);
+    const cx=mx(65);
+    arc(cx,300,220,side?Math.PI/2:-Math.PI/2,side?Math.PI*1.5:Math.PI/2,white);
+    for(const y of [80,520]) a.line(mx(34),y,mx(65),y,white,3);
+    a.line(mx(65),272,mx(65),328,edge,4);
+    arc(mx(78),300,12,0,Math.PI*2,'#df7c35',3);
+    for(const y of [242,272,316,346]) a.line(mx(190),y,mx(200),y,white,2);
+  }
+  return a;
+}
+save('court-maple', basketballCourt());

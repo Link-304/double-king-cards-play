@@ -133,7 +133,7 @@ export function TrainingArena({ store, onCard }) {
   const ranking = Object.entries(game.damage).sort((a,b) => b[1]-a[1]);
   return <div className="training-game immersive-game">
     <div className="training-toolbar panel">
-      <div><span className="eyebrow">训练控制</span><strong><Timer size={16}/>已用时 {clock(game.time)}</strong></div>
+      <div><span className="eyebrow">训练控制 · 阶段 {game.stage}</span><strong><Timer size={16}/>已用时 {clock(game.time)}</strong></div>
       <div className="toolbar-actions">
         {!ended && <><select value={speed} aria-label="训练速度" onChange={e => setSpeed(Number(e.target.value))}><option value={1}>1×</option><option value={5}>5×</option><option value={10}>10×</option></select>
           <button className="small-button" onClick={() => setPaused(p => !p)}>{paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? '继续' : '暂停'}</button></>}
@@ -154,6 +154,18 @@ export function TrainingArena({ store, onCard }) {
           }}/>
         <DirectionJoystick disabled={paused || ended || !!game.pending} onChange={moveStick}/>
         <BattlePiles game={game} onExcite={() => setGame(exciteOrder)}/>
+        <div className="battle-side-tools">
+    <details className="panel battle-summary">
+      <summary>伤害统计与战斗日志</summary>
+      <div className="panel-body battle-side">
+        <div className="eyebrow">DAMAGE METER</div><h2>伤害排行</h2>
+        <div className="stat-row"><span>总伤害</span><strong>{game.total.toLocaleString()}</strong></div>
+        <div className="stat-row"><span>每秒伤害</span><strong>{game.time ? (game.total/(game.time/1000)).toFixed(1) : '0'}</strong></div>
+        <div className="damage-list">{ranking.length ? ranking.map(([name,n],i) => <div key={name}><div><span>{i+1}. {name}</span><strong>{n.toLocaleString()}</strong></div><i style={{width: (n / ranking[0][1] * 100) + '%'}}/></div>) : <p className="muted">暂无伤害记录</p>}</div>
+        <h2 className="log-title">战斗日志</h2>
+        <div className="battle-log">{game.logs.map(l => <p className={l.kind} key={l.id}><time>{clock(l.time)}</time> {l.text}</p>)}</div>
+      </div>
+    </details>
         {(game.ext || game.board.length > 0) && <details className="panel battle-tools">
           <summary>训练工具 · 场上随从 {game.board.length}</summary>
           <div className="expanded-tools">
@@ -170,6 +182,7 @@ export function TrainingArena({ store, onCard }) {
               <button className="small-button" disabled={ended} onClick={() => setGame(g => simulateDeath(g,u.uid))}>模拟死亡</button></div>
           </div>)}</div>
         </details>}
+        </div>
       </div>
       <aside className={`panel battle-hand-panel hand-${handMode}`}>
           <div className="hand-heading"><strong>手牌 · {game.hand.length}</strong>
@@ -184,17 +197,6 @@ export function TrainingArena({ store, onCard }) {
           {!game.hand.length && <p className="muted">手牌为空，等待费用刷新抽牌。</p>}
       </aside>
     </div>
-    <details className="panel battle-summary">
-      <summary>伤害统计与战斗日志</summary>
-      <div className="panel-body battle-side">
-        <div className="eyebrow">DAMAGE METER</div><h2>伤害排行</h2>
-        <div className="stat-row"><span>总伤害</span><strong>{game.total.toLocaleString()}</strong></div>
-        <div className="stat-row"><span>每秒伤害</span><strong>{game.time ? (game.total/(game.time/1000)).toFixed(1) : '0'}</strong></div>
-        <div className="damage-list">{ranking.length ? ranking.map(([name,n],i) => <div key={name}><div><span>{i+1}. {name}</span><strong>{n.toLocaleString()}</strong></div><i style={{width: (n / ranking[0][1] * 100) + '%'}}/></div>) : <p className="muted">暂无伤害记录</p>}</div>
-        <h2 className="log-title">战斗日志</h2>
-        <div className="battle-log">{game.logs.map(l => <p className={l.kind} key={l.id}><time>{clock(l.time)}</time> {l.text}</p>)}</div>
-      </div>
-    </details>
     {game.pending && <Choice pending={game.pending} choose={value => setGame(g => chooseTraining(g,value))}/>}
   </div>;
 }

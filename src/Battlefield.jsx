@@ -6,7 +6,7 @@ import { artUrl, DragonSprite, DummyArt, HeroSprite, FactionArt } from './art.js
 import { clientToField } from './fieldViewport.js';
 
 function Court() {
-  return <img className="court-art pixel-sprite" src={artUrl('court-stone')} alt="" aria-hidden="true" draggable="false"/>;
+  return <img className="court-art pixel-sprite" src={artUrl('court-maple')} alt="" aria-hidden="true" draggable="false"/>;
 }
 function positionStyle(p) {
   return { left: (p.x/FIELD_WIDTH*100) + '%', top: (p.y/FIELD_HEIGHT*100) + '%', '--actor-layer': Math.round(p.y/10)+2 };
@@ -26,7 +26,7 @@ export function Battlefield({ game, timeLabel = '01:00', placing = null, onField
       <div className="fighter-hud"><span className="fighter-icon ally-icon"><Crown size={19}/></span><div><strong>己方主战者</strong>
         <div className="health-track"><i style={{width: ((game?.hero.hp ?? 2000)/2000*100)+'%'}}/></div>
         <small>{(game?.hero.hp ?? 2000).toLocaleString()} / 2,000 · 护甲 {game?.hero.armor ?? 0}</small></div></div>
-      <div className="battle-clock"><Timer size={15}/><strong>{timeLabel}</strong><small>阶段 {game?.stage ?? 1}</small></div>
+      <div className="battle-clock"><Timer size={15}/><strong>{timeLabel}</strong><small className="hud-mana">费用 {game?.mana ?? 1} / {game?.maxMana ?? 1}</small></div>
       <div className="fighter-hud enemy-hud"><div><strong>训练木桩</strong>
         <div className="health-track"><i style={{width: ((game?.dummy.hp ?? 6000)/6000*100)+'%'}}/></div>
         <small>{(game?.dummy.hp ?? 6000).toLocaleString()} / 6,000 · 护盾 {(game?.dummy.armor ?? 2000).toLocaleString()}</small></div><span className="fighter-icon enemy-icon"><Target size={19}/></span></div>
@@ -66,7 +66,6 @@ export function BattlePiles({ game, onExcite }) {
   return <div className="battle-piles">
     <button onClick={() => setPile('牌库')}><Layers3 size={16}/>牌库 <b>{game.deck.length}</b></button>
     <button onClick={() => setPile('弃牌堆')}><Archive size={16}/>弃牌堆 <b>{game.discard.length}</b></button>
-    <span><span className="mana-pill">{game.mana} / {game.maxMana}</span> 费用</span>
     {game.orderUnlocked && <button disabled={game.status === 'ended' || game.orderUsedStage === game.stage} onClick={onExcite}><Sparkles size={15}/>激发 0</button>}
     {game.orderArmed && <span className="table-effect-note">下次刷新从牌库底抽牌</span>}
     {pile && <div className="modal-backdrop" onMouseDown={() => setPile(null)}>
